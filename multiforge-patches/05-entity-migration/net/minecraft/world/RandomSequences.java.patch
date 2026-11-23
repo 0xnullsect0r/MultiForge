@@ -1,0 +1,153 @@
+--- a/net/minecraft/world/RandomSequences.java
++++ b/net/minecraft/world/RandomSequences.java
+@@ -33,7 +33,7 @@ public class RandomSequences extends SavedData {
+         this.worldSeed = p_287622_;
+     }
+ 
+-    public RandomSource get(ResourceLocation p_287751_) {
++    public synchronized RandomSource get(ResourceLocation p_287751_) {
+         RandomSource randomsource = this.sequences.computeIfAbsent(p_287751_, this::createSequence).random();
+         return new RandomSequences.DirtyMarkingRandomSource(randomsource);
+     }
+@@ -47,11 +47,11 @@ public class RandomSequences extends SavedData {
+         return new RandomSequence(i, p_295917_ ? Optional.of(p_295614_) : Optional.empty());
+     }
+ 
+-    public void forAllSequences(BiConsumer<ResourceLocation, RandomSequence> p_294252_) {
++    public synchronized void forAllSequences(BiConsumer<ResourceLocation, RandomSequence> p_294252_) {
+         this.sequences.forEach(p_294252_);
+     }
+ 
+-    public void setSeedDefaults(int p_294511_, boolean p_294255_, boolean p_295889_) {
++    public synchronized void setSeedDefaults(int p_294511_, boolean p_294255_, boolean p_295889_) {
+         this.salt = p_294511_;
+         this.includeWorldSeed = p_294255_;
+         this.includeSequenceId = p_295889_;
+@@ -98,20 +98,21 @@ public class RandomSequences extends SavedData {
+         return randomsequences;
+     }
+ 
+-    public int clear() {
++    public synchronized int clear() {
+         int i = this.sequences.size();
+         this.sequences.clear();
+         return i;
+     }
+ 
+-    public void reset(ResourceLocation p_296099_) {
++    public synchronized void reset(ResourceLocation p_296099_) {
+         this.sequences.put(p_296099_, this.createSequence(p_296099_));
+     }
+ 
+-    public void reset(ResourceLocation p_294608_, int p_295700_, boolean p_296000_, boolean p_294735_) {
++    public synchronized void reset(ResourceLocation p_294608_, int p_295700_, boolean p_296000_, boolean p_294735_) {
+         this.sequences.put(p_294608_, this.createSequence(p_294608_, p_295700_, p_296000_, p_294735_));
+     }
+ 
++    // MultiForge (docs/design/shared-state-audit.md): loot from every region draws from these, so each draw holds the leaf lock.
+     class DirtyMarkingRandomSource implements RandomSource {
+         private final RandomSource random;
+ 
+@@ -121,62 +122,82 @@ public class RandomSequences extends SavedData {
+ 
+         @Override
+         public RandomSource fork() {
+-            RandomSequences.this.setDirty();
+-            return this.random.fork();
++            synchronized (RandomSequences.this) {
++                RandomSequences.this.setDirty();
++                return this.random.fork();
++            }
+         }
+ 
+         @Override
+         public PositionalRandomFactory forkPositional() {
+-            RandomSequences.this.setDirty();
+-            return this.random.forkPositional();
++            synchronized (RandomSequences.this) {
++                RandomSequences.this.setDirty();
++                return this.random.forkPositional();
++            }
+         }
+ 
+         @Override
+         public void setSeed(long p_295551_) {
+-            RandomSequences.this.setDirty();
+-            this.random.setSeed(p_295551_);
++            synchronized (RandomSequences.this) {
++                RandomSequences.this.setDirty();
++                this.random.setSeed(p_295551_);
++            }
+         }
+ 
+         @Override
+         public int nextInt() {
+-            RandomSequences.this.setDirty();
+-            return this.random.nextInt();
++            synchronized (RandomSequences.this) {
++                RandomSequences.this.setDirty();
++                return this.random.nextInt();
++            }
+         }
+ 
+         @Override
+         public int nextInt(int p_294632_) {
+-            RandomSequences.this.setDirty();
+-            return this.random.nextInt(p_294632_);
++            synchronized (RandomSequences.this) {
++                RandomSequences.this.setDirty();
++                return this.random.nextInt(p_294632_);
++            }
+         }
+ 
+         @Override
+         public long nextLong() {
+-            RandomSequences.this.setDirty();
+-            return this.random.nextLong();
++            synchronized (RandomSequences.this) {
++                RandomSequences.this.setDirty();
++                return this.random.nextLong();
++            }
+         }
+ 
+         @Override
+         public boolean nextBoolean() {
+-            RandomSequences.this.setDirty();
+-            return this.random.nextBoolean();
++            synchronized (RandomSequences.this) {
++                RandomSequences.this.setDirty();
++                return this.random.nextBoolean();
++            }
+         }
+ 
+         @Override
+         public float nextFloat() {
+-            RandomSequences.this.setDirty();
+-            return this.random.nextFloat();
++            synchronized (RandomSequences.this) {
++                RandomSequences.this.setDirty();
++                return this.random.nextFloat();
++            }
+         }
+ 
+         @Override
+         public double nextDouble() {
+-            RandomSequences.this.setDirty();
+-            return this.random.nextDouble();
++            synchronized (RandomSequences.this) {
++                RandomSequences.this.setDirty();
++                return this.random.nextDouble();
++            }
+         }
+ 
+         @Override
+         public double nextGaussian() {
+-            RandomSequences.this.setDirty();
+-            return this.random.nextGaussian();
++            synchronized (RandomSequences.this) {
++                RandomSequences.this.setDirty();
++                return this.random.nextGaussian();
++            }
+         }
+ 
+         @Override

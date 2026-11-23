@@ -49,7 +49,23 @@
          if (net.neoforged.neoforge.event.EventHooks.onEffectRemoved(this, p_316570_, null)) return false;
          MobEffectInstance mobeffectinstance = this.removeEffectNoUpdate(p_316570_);
          if (mobeffectinstance != null) {
-@@ -2848,7 +2858,13 @@ public abstract class LivingEntity extends Entity implements Attackable, net.neo
+@@ -1068,11 +1078,12 @@ public abstract class LivingEntity extends Entity implements Attackable, net.neo
+     private void refreshDirtyAttributes() {
+         Set<AttributeInstance> set = this.getAttributes().getAttributesToUpdate();
+ 
+-        for (AttributeInstance attributeinstance : set) {
++        // MultiForge: remove before handling, so a change another region makes meanwhile stays queued.
++        for (java.util.Iterator<AttributeInstance> mf$changed = set.iterator(); mf$changed.hasNext();) {
++            AttributeInstance attributeinstance = mf$changed.next();
++            mf$changed.remove();
+             this.onAttributeUpdated(attributeinstance.getAttribute());
+         }
+-
+-        set.clear();
+     }
+ 
+     private void onAttributeUpdated(Holder<Attribute> p_316778_) {
+@@ -2848,7 +2859,13 @@ public abstract class LivingEntity extends Entity implements Attackable, net.neo
                      }
                  }
  
@@ -63,7 +79,7 @@
                      this.doPush(entity1);
                  }
              }
-@@ -3515,6 +3531,7 @@ public abstract class LivingEntity extends Entity implements Attackable, net.neo
+@@ -3515,6 +3532,7 @@ public abstract class LivingEntity extends Entity implements Attackable, net.neo
       * @param cure the EffectCure being used
       */
      public boolean removeEffectsCuredBy(net.neoforged.neoforge.common.EffectCure cure) {
