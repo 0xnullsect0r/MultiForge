@@ -9,7 +9,21 @@
              return;
          }
          this.setRemoved(p_146834_);
-@@ -2579,6 +2579,14 @@ public abstract class Entity extends net.neoforged.neoforge.attachment.Attachmen
+@@ -2186,6 +2186,13 @@ public abstract class Entity extends net.neoforged.neoforge.attachment.Attachmen
+                 if (this.portalProcess.processPortalTeleportation(serverlevel, this, this.canUsePortal(false))) {
+                     serverlevel.getProfiler().push("portal");
+                     this.setPortalCooldown();
++                    // MultiForge (docs/design/shared-state-audit.md): finding the destination can build a platform or portal in
++                    // another, idle level, which two regions could write at once.
++                    if (net.multiforge.runtime.region.RegionPhase.deferUntilWorkersStop(
++                            Entity.MfLambdas.finishPortal(this, serverlevel, this.portalProcess), "portal.deferred")) {
++                        serverlevel.getProfiler().pop();
++                        return;
++                    }
+                     DimensionTransition dimensiontransition = this.portalProcess.getPortalDestination(serverlevel, this);
+                     if (dimensiontransition != null) {
+                         ServerLevel serverlevel1 = dimensiontransition.newLevel();
+@@ -2579,6 +2586,14 @@ public abstract class Entity extends net.neoforged.neoforge.attachment.Attachmen
  
      @Nullable
      public Entity changeDimension(DimensionTransition p_350951_) {
@@ -24,7 +38,7 @@
          if (!net.neoforged.neoforge.common.CommonHooks.onTravelToDimension(this, p_350951_.newLevel().dimension())) return null;
          if (this.level() instanceof ServerLevel serverlevel && !this.isRemoved()) {
              ServerLevel serverlevel1 = p_350951_.newLevel();
-@@ -2748,6 +2756,12 @@ public abstract class Entity extends net.neoforged.neoforge.attachment.Attachmen
+@@ -2748,6 +2763,12 @@ public abstract class Entity extends net.neoforged.neoforge.attachment.Attachmen
      public boolean teleportTo(
          ServerLevel p_265257_, double p_265407_, double p_265727_, double p_265410_, Set<RelativeMovement> p_265083_, float p_265573_, float p_265094_
      ) {
@@ -37,7 +51,7 @@
          float f = Mth.clamp(p_265094_, -90.0F, 90.0F);
          if (p_265257_ == this.level()) {
              this.moveTo(p_265407_, p_265727_, p_265410_, p_265573_, f);
-@@ -2776,6 +2790,12 @@ public abstract class Entity extends net.neoforged.neoforge.attachment.Attachmen
+@@ -2776,6 +2797,12 @@ public abstract class Entity extends net.neoforged.neoforge.attachment.Attachmen
  
      public void teleportTo(double p_19887_, double p_19888_, double p_19889_) {
          if (this.level() instanceof ServerLevel) {
@@ -50,7 +64,7 @@
              this.moveTo(p_19887_, p_19888_, p_19889_, this.getYRot(), this.getXRot());
              this.teleportPassengers();
          }
-@@ -3742,4 +3762,31 @@ public abstract class Entity extends net.neoforged.neoforge.attachment.Attachmen
+@@ -3742,4 +3769,48 @@ public abstract class Entity extends net.neoforged.neoforge.attachment.Attachmen
              return this.save;
          }
      }
@@ -61,8 +75,25 @@
 +     * added to Entity would renumber Vanilla's, and mixins that target those by name
 +     * would fail to apply.
 +     */
++    /** MultiForge: the rest of {@link #handlePortal}, at the barrier. */
++    private void mfFinishPortal(ServerLevel level, PortalProcessor process) {
++        if (this.isRemoved() || this.level() != level) return;
++        DimensionTransition transition = process.getPortalDestination(level, this);
++        if (transition != null) {
++            ServerLevel destination = transition.newLevel();
++            if (level.getServer().isLevelEnabled(destination)
++                && (destination.dimension() == level.dimension() || this.canChangeDimensions(level, destination))) {
++                this.changeDimension(transition);
++            }
++        }
++    }
++
 +    static final class MfLambdas {
 +        private MfLambdas() {}
++
++        static net.multiforge.runtime.region.RegionPhase.Deferred finishPortal(Entity entity, ServerLevel level, PortalProcessor process) {
++            return () -> entity.mfFinishPortal(level, process);
++        }
 +
 +        static Runnable remove(Entity entity, Entity.RemovalReason reason) {
 +            return () -> entity.remove(reason);

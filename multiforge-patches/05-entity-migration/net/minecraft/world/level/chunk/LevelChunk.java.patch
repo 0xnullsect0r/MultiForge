@@ -1,5 +1,14 @@
 --- a/net/minecraft/world/level/chunk/LevelChunk.java
 +++ b/net/minecraft/world/level/chunk/LevelChunk.java
+@@ -279,7 +279,7 @@ public class LevelChunk extends ChunkAccess implements net.neoforged.neoforge.at
+                 if (!levelchunksection.getBlockState(j, k, l).is(block)) {
+                     return null;
+                 } else {
+-                    if (!this.level.isClientSide && !this.level.captureBlockSnapshots) {
++                    if (!this.level.isClientSide && !this.level.mfCapturingBlocks()) {
+                         p_62866_.onPlace(this.level, p_62865_, blockstate, p_62867_);
+                     }
+ 
 @@ -328,6 +328,10 @@ public class LevelChunk extends ChunkAccess implements net.neoforged.neoforge.at
      @Nullable
      public BlockEntity getBlockEntity(BlockPos p_62868_, LevelChunk.EntityCreationType p_62869_) {
