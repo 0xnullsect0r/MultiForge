@@ -1,6 +1,22 @@
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
-@@ -864,6 +864,14 @@ public class ServerPlayer extends Player {
+@@ -450,6 +450,7 @@ public class ServerPlayer extends Player {
+ 
+     @Override
+     public void giveExperienceLevels(int p_9200_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.deferExperienceLevels(this, p_9200_)) return; // MultiForge: entity in another region
+         super.giveExperienceLevels(p_9200_);
+         this.lastSentExp = -1;
+     }
+@@ -766,6 +767,7 @@ public class ServerPlayer extends Player {
+ 
+     @Override
+     public boolean hurt(DamageSource p_9037_, float p_9038_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_9037_, p_9038_); // MultiForge: entity in another region
+         if (this.isInvulnerableTo(p_9037_)) {
+             return false;
+         } else {
+@@ -864,6 +866,14 @@ public class ServerPlayer extends Player {
      @Nullable
      @Override
      public Entity changeDimension(DimensionTransition p_350472_) {
@@ -15,7 +31,23 @@
          if (!net.neoforged.neoforge.common.CommonHooks.onTravelToDimension(this, p_350472_.newLevel().dimension())) return null;
          if (this.isRemoved()) {
              return null;
-@@ -1489,11 +1497,20 @@ public class ServerPlayer extends Player {
+@@ -1359,6 +1369,7 @@ public class ServerPlayer extends Player {
+ 
+     @Override
+     public void giveExperiencePoints(int p_9208_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.deferExperiencePoints(this, p_9208_)) return; // MultiForge: entity in another region
+         super.giveExperiencePoints(p_9208_);
+         this.lastSentExp = -1;
+     }
+@@ -1415,6 +1426,7 @@ public class ServerPlayer extends Player {
+             this.getInventory().replaceWith(p_9016_.getInventory());
+             this.setHealth(p_9016_.getHealth());
+             this.foodData = p_9016_.foodData;
++            this.foodData.mfBindOwner(this); // MultiForge: the respawned player owns it now
+ 
+             for (MobEffectInstance mobeffectinstance : p_9016_.getActiveEffects()) {
+                 this.addEffect(new MobEffectInstance(mobeffectinstance));
+@@ -1489,11 +1501,20 @@ public class ServerPlayer extends Player {
  
      @Override
      public void teleportTo(double p_8969_, double p_8970_, double p_8971_) {
@@ -36,7 +68,7 @@
          this.connection
              .teleport(this.getX() + p_251611_, this.getY() + p_248861_, this.getZ() + p_252266_, this.getYRot(), this.getXRot(), RelativeMovement.ALL);
      }
-@@ -1502,6 +1519,11 @@ public class ServerPlayer extends Player {
+@@ -1502,6 +1523,11 @@ public class ServerPlayer extends Player {
      public boolean teleportTo(
          ServerLevel p_265564_, double p_265424_, double p_265680_, double p_265312_, Set<RelativeMovement> p_265192_, float p_265059_, float p_265266_
      ) {
@@ -48,7 +80,15 @@
          ChunkPos chunkpos = new ChunkPos(BlockPos.containing(p_265424_, p_265680_, p_265312_));
          p_265564_.getChunkSource().addRegionTicket(TicketType.POST_TELEPORT, chunkpos, 1, this.getId());
          this.stopRiding();
-@@ -1762,6 +1784,11 @@ public class ServerPlayer extends Player {
+@@ -1537,6 +1563,7 @@ public class ServerPlayer extends Player {
+ 
+     @Override
+     public void onUpdateAbilities() {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.deferUpdateAbilities(this)) return; // MultiForge: entity in another region
+         if (this.connection != null) {
+             this.connection.send(new ClientboundPlayerAbilitiesPacket(this.getAbilities()));
+             this.updateInvisibilityStatus();
+@@ -1762,6 +1789,11 @@ public class ServerPlayer extends Player {
      }
  
      public void teleportTo(ServerLevel p_9000_, double p_9001_, double p_9002_, double p_9003_, float p_9004_, float p_9005_) {
@@ -60,7 +100,7 @@
          this.setCamera(this);
          this.stopRiding();
          if (p_9000_ == this.level()) {
-@@ -2130,4 +2157,35 @@ public class ServerPlayer extends Player {
+@@ -2130,4 +2162,35 @@ public class ServerPlayer extends Player {
              return (float)Mth.wrapDegrees(Mth.atan2(vec3.z, vec3.x) * 180.0F / (float)Math.PI - 90.0);
          }
      }

@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/boss/wither/WitherBoss.java
++++ b/net/minecraft/world/entity/boss/wither/WitherBoss.java
+@@ -457,6 +457,7 @@ public class WitherBoss extends Monster implements PowerableMob, RangedAttackMob
+ 
+     @Override
+     public boolean hurt(DamageSource p_31461_, float p_31462_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_31461_, p_31462_); // MultiForge: entity in another region
+         if (this.isInvulnerableTo(p_31461_)) {
+             return false;
+         } else if (p_31461_.is(DamageTypeTags.WITHER_IMMUNE_TO) || p_31461_.getEntity() instanceof WitherBoss) {

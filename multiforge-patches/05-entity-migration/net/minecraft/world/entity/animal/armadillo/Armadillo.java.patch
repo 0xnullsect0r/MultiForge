@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/animal/armadillo/Armadillo.java
++++ b/net/minecraft/world/entity/animal/armadillo/Armadillo.java
+@@ -275,6 +275,7 @@ public class Armadillo extends Animal {
+ 
+     @Override
+     public boolean hurt(DamageSource p_321611_, float p_321629_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_321611_, p_321629_); // MultiForge: entity in another region
+         if (this.isScared()) {
+             p_321629_ = (p_321629_ - 1.0F) / 2.0F;
+         }

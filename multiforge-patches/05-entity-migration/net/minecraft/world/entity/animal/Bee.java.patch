@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/animal/Bee.java
++++ b/net/minecraft/world/entity/animal/Bee.java
+@@ -624,6 +624,7 @@ public class Bee extends Animal implements NeutralMob, FlyingAnimal {
+ 
+     @Override
+     public boolean hurt(DamageSource p_27762_, float p_27763_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_27762_, p_27763_); // MultiForge: entity in another region
+         if (this.isInvulnerableTo(p_27762_)) {
+             return false;
+         } else {

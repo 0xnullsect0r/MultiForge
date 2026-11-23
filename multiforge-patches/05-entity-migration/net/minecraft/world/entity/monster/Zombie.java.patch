@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/monster/Zombie.java
++++ b/net/minecraft/world/entity/monster/Zombie.java
+@@ -281,6 +281,7 @@ public class Zombie extends Monster {
+ 
+     @Override
+     public boolean hurt(DamageSource p_34288_, float p_34289_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_34288_, p_34289_); // MultiForge: entity in another region
+         if (!super.hurt(p_34288_, p_34289_)) {
+             return false;
+         } else if (!(this.level() instanceof ServerLevel)) {

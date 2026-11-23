@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/animal/Squid.java
++++ b/net/minecraft/world/entity/animal/Squid.java
+@@ -160,6 +160,7 @@ public class Squid extends WaterAnimal {
+ 
+     @Override
+     public boolean hurt(DamageSource p_29963_, float p_29964_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_29963_, p_29964_); // MultiForge: entity in another region
+         if (super.hurt(p_29963_, p_29964_) && this.getLastHurtByMob() != null) {
+             if (!this.level().isClientSide) {
+                 this.spawnInk();

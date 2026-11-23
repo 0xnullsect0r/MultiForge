@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/ambient/Bat.java
++++ b/net/minecraft/world/entity/ambient/Bat.java
+@@ -194,6 +194,7 @@ public class Bat extends AmbientCreature {
+ 
+     @Override
+     public boolean hurt(DamageSource p_27424_, float p_27425_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_27424_, p_27425_); // MultiForge: entity in another region
+         if (this.isInvulnerableTo(p_27424_)) {
+             return false;
+         } else {

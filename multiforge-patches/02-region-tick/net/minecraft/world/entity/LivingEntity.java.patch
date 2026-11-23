@@ -65,7 +65,31 @@
      }
  
      private void onAttributeUpdated(Holder<Attribute> p_316778_) {
-@@ -2848,7 +2859,13 @@ public abstract class LivingEntity extends Entity implements Attackable, net.neo
+@@ -1090,6 +1101,7 @@ public abstract class LivingEntity extends Entity implements Attackable, net.neo
+     }
+ 
+     public void heal(float p_21116_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.deferHeal(this, p_21116_)) return; // MultiForge: entity in another region
+         p_21116_ = net.neoforged.neoforge.event.EventHooks.onLivingHeal(this, p_21116_);
+         if (p_21116_ <= 0) return;
+         float f = this.getHealth();
+@@ -1103,6 +1115,7 @@ public abstract class LivingEntity extends Entity implements Attackable, net.neo
+     }
+ 
+     public void setHealth(float p_21154_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.deferSetHealth(this, p_21154_)) return; // MultiForge: entity in another region
+         this.entityData.set(DATA_HEALTH_ID, Mth.clamp(p_21154_, 0.0F, this.getMaxHealth()));
+     }
+ 
+@@ -1112,6 +1125,7 @@ public abstract class LivingEntity extends Entity implements Attackable, net.neo
+ 
+     @Override
+     public boolean hurt(DamageSource p_21016_, float p_21017_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_21016_, p_21017_); // MultiForge: entity in another region
+         if (this.isInvulnerableTo(p_21016_)) {
+             return false;
+         } else if (this.level().isClientSide) {
+@@ -2848,7 +2862,13 @@ public abstract class LivingEntity extends Entity implements Attackable, net.neo
                      }
                  }
  
@@ -79,7 +103,15 @@
                      this.doPush(entity1);
                  }
              }
-@@ -3515,6 +3532,7 @@ public abstract class LivingEntity extends Entity implements Attackable, net.neo
+@@ -3031,6 +3051,7 @@ public abstract class LivingEntity extends Entity implements Attackable, net.neo
+     }
+ 
+     public final void setAbsorptionAmount(float p_21328_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.deferAbsorption(this, p_21328_)) return; // MultiForge: entity in another region
+         this.internalSetAbsorptionAmount(Mth.clamp(p_21328_, 0.0F, this.getMaxAbsorption()));
+     }
+ 
+@@ -3515,6 +3536,7 @@ public abstract class LivingEntity extends Entity implements Attackable, net.neo
       * @param cure the EffectCure being used
       */
      public boolean removeEffectsCuredBy(net.neoforged.neoforge.common.EffectCure cure) {

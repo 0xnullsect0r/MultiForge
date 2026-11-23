@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/ExperienceOrb.java
++++ b/net/minecraft/world/entity/ExperienceOrb.java
+@@ -194,6 +194,7 @@ public class ExperienceOrb extends Entity {
+ 
+     @Override
+     public boolean hurt(DamageSource p_20785_, float p_20786_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_20785_, p_20786_); // MultiForge: entity in another region
+         if (this.isInvulnerableTo(p_20785_)) {
+             return false;
+         } else if (this.level().isClientSide) {

@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/decoration/BlockAttachedEntity.java
++++ b/net/minecraft/world/entity/decoration/BlockAttachedEntity.java
+@@ -63,6 +63,7 @@ public abstract class BlockAttachedEntity extends Entity {
+ 
+     @Override
+     public boolean hurt(DamageSource p_345749_, float p_345893_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_345749_, p_345893_); // MultiForge: entity in another region
+         if (this.isInvulnerableTo(p_345749_)) {
+             return false;
+         } else {

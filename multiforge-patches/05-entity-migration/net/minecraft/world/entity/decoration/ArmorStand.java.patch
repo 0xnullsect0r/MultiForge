@@ -1,0 +1,18 @@
+--- a/net/minecraft/world/entity/decoration/ArmorStand.java
++++ b/net/minecraft/world/entity/decoration/ArmorStand.java
+@@ -158,6 +158,7 @@ public class ArmorStand extends LivingEntity {
+ 
+     @Override
+     public void setItemSlot(EquipmentSlot p_31584_, ItemStack p_31585_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.deferSetItemSlot(this, p_31584_, p_31585_)) return; // MultiForge: entity in another region
+         this.verifyEquippedItem(p_31585_);
+         switch (p_31584_.getType()) {
+             case HAND:
+@@ -379,6 +380,7 @@ public class ArmorStand extends LivingEntity {
+ 
+     @Override
+     public boolean hurt(DamageSource p_31579_, float p_31580_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_31579_, p_31580_); // MultiForge: entity in another region
+         if (this.isRemoved()) {
+             return false;
+         } else if (this.level() instanceof ServerLevel serverlevel) {

@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/monster/EnderMan.java
++++ b/net/minecraft/world/entity/monster/EnderMan.java
+@@ -369,6 +369,7 @@ public class EnderMan extends Monster implements NeutralMob {
+ 
+     @Override
+     public boolean hurt(DamageSource p_32494_, float p_32495_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_32494_, p_32495_); // MultiForge: entity in another region
+         if (this.isInvulnerableTo(p_32494_)) {
+             return false;
+         } else {

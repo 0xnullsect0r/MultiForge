@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/animal/horse/AbstractHorse.java
++++ b/net/minecraft/world/entity/animal/horse/AbstractHorse.java
+@@ -370,6 +370,7 @@ public abstract class AbstractHorse extends Animal implements ContainerListener,
+ 
+     @Override
+     public boolean hurt(DamageSource p_252258_, float p_250984_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_252258_, p_250984_); // MultiForge: entity in another region
+         boolean flag = super.hurt(p_252258_, p_250984_);
+         if (flag && this.random.nextInt(3) == 0) {
+             this.standIfPossible();

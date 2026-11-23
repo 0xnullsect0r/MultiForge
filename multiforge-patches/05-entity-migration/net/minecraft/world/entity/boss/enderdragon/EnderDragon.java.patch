@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/boss/enderdragon/EnderDragon.java
++++ b/net/minecraft/world/entity/boss/enderdragon/EnderDragon.java
+@@ -541,6 +541,7 @@ public class EnderDragon extends Mob implements Enemy {
+ 
+     @Override
+     public boolean hurt(DamageSource p_31113_, float p_31114_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_31113_, p_31114_); // MultiForge: entity in another region
+         return !this.level().isClientSide ? this.hurt(this.body, p_31113_, p_31114_) : false;
+     }
+ 

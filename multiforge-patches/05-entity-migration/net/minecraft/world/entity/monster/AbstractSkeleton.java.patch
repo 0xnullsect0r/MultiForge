@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/monster/AbstractSkeleton.java
++++ b/net/minecraft/world/entity/monster/AbstractSkeleton.java
+@@ -213,6 +213,7 @@ public abstract class AbstractSkeleton extends Monster implements RangedAttackMo
+ 
+     @Override
+     public void setItemSlot(EquipmentSlot p_32138_, ItemStack p_32139_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.deferSetItemSlot(this, p_32138_, p_32139_)) return; // MultiForge: entity in another region
+         super.setItemSlot(p_32138_, p_32139_);
+         if (!this.level().isClientSide) {
+             this.reassessWeaponGoal();

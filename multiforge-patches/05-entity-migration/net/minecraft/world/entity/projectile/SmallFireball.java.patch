@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/projectile/SmallFireball.java
++++ b/net/minecraft/world/entity/projectile/SmallFireball.java
+@@ -70,6 +70,7 @@ public class SmallFireball extends Fireball {
+ 
+     @Override
+     public boolean hurt(DamageSource p_37381_, float p_37382_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_37381_, p_37382_); // MultiForge: entity in another region
+         return false;
+     }
+ }

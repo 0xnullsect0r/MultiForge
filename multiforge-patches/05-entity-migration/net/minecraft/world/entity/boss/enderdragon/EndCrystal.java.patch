@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/boss/enderdragon/EndCrystal.java
++++ b/net/minecraft/world/entity/boss/enderdragon/EndCrystal.java
+@@ -85,6 +85,7 @@ public class EndCrystal extends Entity {
+ 
+     @Override
+     public boolean hurt(DamageSource p_31050_, float p_31051_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_31050_, p_31051_); // MultiForge: entity in another region
+         if (this.isInvulnerableTo(p_31050_)) {
+             return false;
+         } else if (p_31050_.getEntity() instanceof EnderDragon) {
