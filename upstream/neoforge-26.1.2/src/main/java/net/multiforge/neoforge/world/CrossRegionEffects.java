@@ -127,6 +127,16 @@ public final class CrossRegionEffects {
         return true;
     }
 
+    /**
+     * {@link #deferHurt(Entity, ServerLevel, DamageSource, float)} for a class whose Vanilla
+     * {@code hurtServer} has side effects but always returns {@code vanillaResult}: the caller
+     * gets that value, not a prediction.
+     */
+    public static boolean deferHurt(Entity entity, ServerLevel level, DamageSource source, float amount, boolean vanillaResult) {
+        deferHurt(entity, level, source, amount);
+        return vanillaResult;
+    }
+
     public static boolean deferSetItemSlot(LivingEntity entity, EquipmentSlot slot, ItemStack stack, boolean insideTransaction) {
         if (!isForeign(entity)) return false;
         ItemStack copy = stack.copy();

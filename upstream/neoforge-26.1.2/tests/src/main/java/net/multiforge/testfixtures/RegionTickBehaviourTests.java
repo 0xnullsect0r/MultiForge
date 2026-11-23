@@ -513,6 +513,75 @@ public class RegionTickBehaviourTests {
         }
     }
 
+    @GameTest(template = TestsMod.TEMPLATE_3x3, timeoutTicks = 24000)
+    @TestHolder(description = {
+            "hurtServer called from another region's worker returns Vanilla's constant",
+            "for every entity class whose Vanilla result is always the same."
+    })
+    static void foreignHurtKeepsVanillaConstantResults(final DynamicTest test) {
+        test.onGameTest(helper -> {
+            MultiThreadedSchedulerHost host = MultiForgeRegionizedRuntime.current();
+            helper.assertTrue(host != null, "runtime must be installed");
+            net.minecraft.server.level.ServerLevel level = helper.getLevel();
+            BlockPos here = helper.absolutePos(new BlockPos(1, 1, 1));
+            BlockPos far = here.offset(-2000, 0, 0);
+            int farChunkX = far.getX() >> 4;
+            int farChunkZ = far.getZ() >> 4;
+            Runnable releaseFar = TestForcedChunks.force(level, new net.minecraft.world.level.ChunkPos(farChunkX, farChunkZ));
+            long loadDeadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(60);
+            level.getServer().managedBlock(() -> level.isPositionEntityTicking(far) || System.nanoTime() > loadDeadline);
+            helper.assertTrue(level.isPositionEntityTicking(far), "the far chunk did not reach entity-ticking within 60 s");
+            java.util.Map<EntityType<?>, Boolean> expected = new java.util.LinkedHashMap<>();
+            for (EntityType<?> type : java.util.List.of(EntityType.MARKER, EntityType.AREA_EFFECT_CLOUD, EntityType.BLOCK_DISPLAY,
+                    EntityType.INTERACTION, EntityType.OMINOUS_ITEM_SPAWNER, EntityType.FALLING_BLOCK, EntityType.EVOKER_FANGS,
+                    EntityType.EYE_OF_ENDER, EntityType.SNOWBALL, EntityType.SMALL_FIREBALL)) {
+                expected.put(type, false);
+            }
+            expected.put(EntityType.SHULKER_BULLET, true);
+            java.util.List<net.minecraft.world.entity.Entity> entities = new java.util.ArrayList<>();
+            for (EntityType<?> type : expected.keySet()) {
+                net.minecraft.world.entity.Entity entity = type.create(level, net.minecraft.world.entity.EntitySpawnReason.TRIGGERED);
+                helper.assertTrue(entity != null, "could not create " + type);
+                entity.snapTo(far.getX() + 0.5, far.getY() + 8, far.getZ() + 0.5, 0, 0);
+                entity.setNoGravity(true);
+                entities.add(entity);
+            }
+            helper.addEndListener(passed -> {
+                entities.forEach(net.minecraft.world.entity.Entity::discard);
+                releaseFar.run();
+            });
+            java.util.Map<String, String> wrong = new java.util.concurrent.ConcurrentHashMap<>();
+            java.util.concurrent.atomic.AtomicBoolean foreignMarker = new java.util.concurrent.atomic.AtomicBoolean();
+            java.util.concurrent.atomic.AtomicBoolean checked = new java.util.concurrent.atomic.AtomicBoolean();
+            java.util.concurrent.atomic.AtomicBoolean added = new java.util.concurrent.atomic.AtomicBoolean();
+            helper.startSequence()
+                    .thenWaitUntil(() -> helper.assertTrue(
+                            level.hasChunk(farChunkX, farChunkZ)
+                                    && host.regionizerFor(level.mfWorldRef()).regionAtChunk(farChunkX, farChunkZ) != null,
+                            "far chunk not loaded and regionized yet"))
+                    .thenExecute(() -> host.taskQueue().queueChunkTask(level.mfWorldRef(), farChunkX, farChunkZ, () -> {
+                        entities.forEach(level::addFreshEntity);
+                        // Queued from the owner so the check runs as soon as this region's work is done.
+                        host.taskQueue().queueChunkTask(level.mfWorldRef(), here.getX() >> 4, here.getZ() >> 4, () -> {
+                            foreignMarker.set(net.multiforge.neoforge.world.CrossRegionEffects.isForeign(entities.get(0)));
+                            for (net.minecraft.world.entity.Entity entity : entities) {
+                                boolean want = expected.get(entity.getType());
+                                boolean got = entity.hurtServer(level, level.damageSources().generic(), 1.0F);
+                                if (got != want) wrong.put(entity.getType().toString(), "returned " + got + ", Vanilla returns " + want);
+                            }
+                            checked.set(true);
+                        });
+                        added.set(true);
+                    }))
+                    .thenWaitUntil(() -> helper.assertTrue(added.get() && checked.get(), "worker checks have not run yet"))
+                    .thenExecute(() -> {
+                        helper.assertTrue(foreignMarker.get(), "the marker was not foreign to the calling region");
+                        helper.assertTrue(wrong.isEmpty(), "wrong hurtServer results: " + wrong);
+                    })
+                    .thenSucceed();
+        });
+    }
+
     /**
      * Not {@code TicketType.FORCED}: at distance 2 that ticket equals the one {@code
      * setChunkForced} adds, and this test's end listener runs after the runner has
