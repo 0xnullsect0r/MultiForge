@@ -263,7 +263,7 @@
      public Supplier<ProfilerFiller> getProfilerSupplier() {
          return this.profiler;
      }
-@@ -1215,6 +1349,53 @@ public abstract class Level extends net.neoforged.neoforge.attachment.Attachment
+@@ -1215,9 +1349,69 @@ public abstract class Level extends net.neoforged.neoforge.attachment.Attachment
  
      protected abstract LevelEntityGetter<Entity> getEntities();
  
@@ -308,6 +308,18 @@
 +        return capture != null ? capture.captured : this.capturedBlockSnapshots;
 +    }
 +
++    private static final class MfAtomics {
++        static final java.lang.invoke.VarHandle SUB_TICK_COUNT;
++
++        static {
++            try {
++                SUB_TICK_COUNT = java.lang.invoke.MethodHandles.lookup().findVarHandle(Level.class, "subTickCount", long.class);
++            } catch (ReflectiveOperationException e) {
++                throw new ExceptionInInitializerError(e);
++            }
++        }
++    }
++
 +    private static final class MfBlockCapture {
 +        boolean capturing;
 +        boolean restoring;
@@ -316,8 +328,13 @@
 +
      @Override
      public long nextSubTickCount() {
-         return this.subTickCount++;
-@@ -1283,4 +1464,22 @@ public abstract class Level extends net.neoforged.neoforge.attachment.Attachment
+-        return this.subTickCount++;
++        // MultiForge (docs/design/shared-state-audit.md): regions schedule ticks concurrently, and each needs a unique order.
++        return (long)Level.MfAtomics.SUB_TICK_COUNT.getAndAdd(this, 1L);
+     }
+ 
+     @Override
+@@ -1283,4 +1477,22 @@ public abstract class Level extends net.neoforged.neoforge.attachment.Attachment
          setDayTimeFraction(dayTimeStep - result);
          return result;
      }
