@@ -423,6 +423,49 @@ public class RegionTickBehaviourTests {
     }
 
     @GameTest(template = TestsMod.TEMPLATE_3x3, timeoutTicks = 24000)
+    @TestHolder(description = "Threads asking for the same fake players at once all succeed and share one instance per profile.")
+    static void fakePlayerFactoryIsSafeAcrossThreads(final DynamicTest test) {
+        test.onGameTest(helper -> {
+            net.minecraft.server.level.ServerLevel level = helper.getLevel();
+            int threads = 8;
+            java.util.List<com.mojang.authlib.GameProfile> profiles = new java.util.ArrayList<>();
+            for (int i = 0; i < 64; i++) {
+                profiles.add(new com.mojang.authlib.GameProfile(java.util.UUID.nameUUIDFromBytes(("mf-fake-" + i).getBytes()), "mf_fake_" + i));
+            }
+            java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+            java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(threads);
+            java.util.concurrent.atomic.AtomicReference<Throwable> failure = new java.util.concurrent.atomic.AtomicReference<>();
+            java.util.Map<java.util.UUID, java.util.Set<Integer>> seen = new java.util.concurrent.ConcurrentHashMap<>();
+            for (int t = 0; t < threads; t++) {
+                Thread thread = new Thread(() -> {
+                    try {
+                        start.await();
+                        for (com.mojang.authlib.GameProfile profile : profiles) {
+                            int identity = System.identityHashCode(net.neoforged.neoforge.common.util.FakePlayerFactory.get(level, profile));
+                            seen.computeIfAbsent(profile.id(), k -> java.util.concurrent.ConcurrentHashMap.newKeySet()).add(identity);
+                        }
+                    } catch (Throwable e) {
+                        failure.compareAndSet(null, e);
+                    } finally {
+                        done.countDown();
+                    }
+                }, "multiforge-test-fake-player-" + t);
+                thread.setDaemon(true);
+                thread.start();
+            }
+            start.countDown();
+            helper.startSequence()
+                    .thenWaitUntil(() -> helper.assertTrue(done.getCount() == 0, "threads have not finished yet"))
+                    .thenExecute(() -> {
+                        helper.assertTrue(failure.get() == null, "a thread failed: " + failure.get());
+                        helper.assertTrue(seen.size() == profiles.size(), "not every profile was served");
+                        helper.assertTrue(seen.values().stream().allMatch(ids -> ids.size() == 1), "a profile got two fake players");
+                    })
+                    .thenSucceed();
+        });
+    }
+
+    @GameTest(template = TestsMod.TEMPLATE_3x3, timeoutTicks = 24000)
     @TestHolder(description = "A fake player built on a region worker adds nothing to the shared advancement, stats or trigger state.")
     static void fakePlayerOnAWorkerStaysOutOfSharedPlayerState(final DynamicTest test) {
         test.onGameTest(helper -> {
