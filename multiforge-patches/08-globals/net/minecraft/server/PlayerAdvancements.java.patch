@@ -1,0 +1,11 @@
+--- a/net/minecraft/server/PlayerAdvancements.java
++++ b/net/minecraft/server/PlayerAdvancements.java
+@@ -109,6 +109,8 @@ public class PlayerAdvancements {
+     }
+ 
+     private void load(ServerAdvancementManager manager) {
++        // MultiForge: a fake player, possibly built on a region worker, has no file, rewards or trigger listeners.
++        if (this.player instanceof net.neoforged.neoforge.common.util.FakePlayer) return;
+         if (Files.isRegularFile(this.playerSavePath)) {
+             try (Reader reader = Files.newBufferedReader(this.playerSavePath, StandardCharsets.UTF_8)) {
+                 JsonElement json = StrictJsonParser.parse(reader);

@@ -6,10 +6,14 @@
 package net.neoforged.neoforge.common.util;
 
 import com.mojang.authlib.GameProfile;
+import com.mojang.datafixers.DataFixer;
 import io.netty.channel.ChannelFutureListener;
+import java.nio.file.Path;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.Consumer;
+import net.minecraft.advancements.AdvancementHolder;
+import net.minecraft.advancements.AdvancementProgress;
 import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.PacketListener;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -66,11 +70,15 @@ import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.PlayerAdvancements;
+import net.minecraft.server.ServerAdvancementManager;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.server.players.PlayerList;
+import net.minecraft.stats.ServerStatsCounter;
 import net.minecraft.stats.Stat;
 import net.minecraft.world.Container;
 import net.minecraft.world.MenuProvider;
@@ -128,6 +136,62 @@ public class FakePlayer extends ServerPlayer {
     @Override
     public boolean isFakePlayer() {
         return true;
+    }
+
+    /**
+     * MultiForge: a fake player's own advancements. A fake player can be built on a region worker,
+     * so it reads no file, grants no rewards, registers no trigger listeners and stays out of
+     * {@link PlayerList}'s shared map.
+     */
+    public static class FakePlayerAdvancements extends PlayerAdvancements {
+        public FakePlayerAdvancements(DataFixer fixer, PlayerList playerList, ServerAdvancementManager manager, ServerPlayer player) {
+            super(fixer, playerList, manager, Path.of(""), player);
+        }
+
+        @Override
+        public void setPlayer(ServerPlayer player) {}
+
+        @Override
+        public void stopListening() {}
+
+        @Override
+        public void reload(ServerAdvancementManager manager) {}
+
+        @Override
+        public void save() {}
+
+        @Override
+        public boolean award(AdvancementHolder advancement, String criterion) {
+            return false;
+        }
+
+        @Override
+        public boolean revoke(AdvancementHolder advancement, String criterion) {
+            return false;
+        }
+
+        @Override
+        public void flushDirty(ServerPlayer player, boolean showAdvancements) {}
+
+        @Override
+        public void setSelectedTab(@Nullable AdvancementHolder advancement) {}
+
+        @Override
+        public AdvancementProgress getOrStartProgress(AdvancementHolder advancement) {
+            AdvancementProgress progress = new AdvancementProgress();
+            progress.update(advancement.value().requirements());
+            return progress;
+        }
+    }
+
+    /** MultiForge: a fake player's own stats, kept out of {@link PlayerList}'s shared map and never saved. */
+    public static class FakePlayerStats extends ServerStatsCounter {
+        public FakePlayerStats(MinecraftServer server) {
+            super(server, Path.of(""));
+        }
+
+        @Override
+        public void save() {}
     }
 
     private static class FakePlayerNetHandler extends ServerGamePacketListenerImpl {

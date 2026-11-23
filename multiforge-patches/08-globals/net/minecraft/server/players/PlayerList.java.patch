@@ -1,0 +1,23 @@
+--- a/net/minecraft/server/players/PlayerList.java
++++ b/net/minecraft/server/players/PlayerList.java
+@@ -771,6 +771,8 @@ public abstract class PlayerList implements net.neoforged.neoforge.common.extens
+     }
+ 
+     public ServerStatsCounter getPlayerStats(Player player) {
++        // MultiForge: fake players can be built on region workers and must not write the shared map.
++        if (player.isFakePlayer()) return new net.neoforged.neoforge.common.util.FakePlayer.FakePlayerStats(this.server);
+         GameProfile gameProfile = player.getGameProfile();
+         return this.stats.computeIfAbsent(gameProfile.id(), id -> {
+             Path targetFile = this.locateStatsFile(gameProfile);
+@@ -802,6 +804,11 @@ public abstract class PlayerList implements net.neoforged.neoforge.common.extens
+     }
+ 
+     public PlayerAdvancements getPlayerAdvancements(ServerPlayer player) {
++        // MultiForge: fake players can be built on region workers and must not write the shared map.
++        if (player.isFakePlayer()) {
++            return new net.neoforged.neoforge.common.util.FakePlayer.FakePlayerAdvancements(
++                    this.server.getFixerUpper(), this, this.server.getAdvancements(), player);
++        }
+         UUID uuid = player.getUUID();
+         PlayerAdvancements result = this.advancements.get(uuid);
+         if (result == null) {

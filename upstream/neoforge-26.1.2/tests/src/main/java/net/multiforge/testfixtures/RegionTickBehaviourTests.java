@@ -422,6 +422,54 @@ public class RegionTickBehaviourTests {
         });
     }
 
+    @GameTest(template = TestsMod.TEMPLATE_3x3, timeoutTicks = 24000)
+    @TestHolder(description = "A fake player built on a region worker adds nothing to the shared advancement, stats or trigger state.")
+    static void fakePlayerOnAWorkerStaysOutOfSharedPlayerState(final DynamicTest test) {
+        test.onGameTest(helper -> {
+            MultiThreadedSchedulerHost host = MultiForgeRegionizedRuntime.current();
+            helper.assertTrue(host != null, "runtime must be installed");
+            net.minecraft.server.level.ServerLevel level = helper.getLevel();
+            BlockPos here = helper.absolutePos(new BlockPos(1, 1, 1));
+            java.util.UUID id = java.util.UUID.randomUUID();
+            com.mojang.authlib.GameProfile profile = new com.mojang.authlib.GameProfile(id, "mf_shared_state");
+            java.util.concurrent.atomic.AtomicReference<net.neoforged.neoforge.common.util.FakePlayer> built = new java.util.concurrent.atomic.AtomicReference<>();
+            java.util.concurrent.atomic.AtomicBoolean onWorker = new java.util.concurrent.atomic.AtomicBoolean();
+            helper.startSequence()
+                    .thenExecute(() -> host.taskQueue().queueChunkTask(level.mfWorldRef(), here.getX() >> 4, here.getZ() >> 4, () -> {
+                        onWorker.set(Thread.currentThread().getName().startsWith("multiforge-tick-"));
+                        built.set(net.neoforged.neoforge.common.util.FakePlayerFactory.get(level, profile));
+                    }))
+                    .thenWaitUntil(() -> helper.assertTrue(built.get() != null, "worker task has not run yet"))
+                    .thenExecute(() -> {
+                        helper.assertTrue(onWorker.get(), "task did not run on a region worker");
+                        net.minecraft.server.players.PlayerList list = level.getServer().getPlayerList();
+                        helper.assertFalse(sharedMap(net.minecraft.server.players.PlayerList.class, list, "advancements").containsKey(id),
+                                "the fake player wrote PlayerList.advancements");
+                        helper.assertFalse(sharedMap(net.minecraft.server.players.PlayerList.class, list, "stats").containsKey(id),
+                                "the fake player wrote PlayerList.stats");
+                        net.minecraft.server.PlayerAdvancements own = built.get().getAdvancements();
+                        for (net.minecraft.advancements.CriterionTrigger<?> trigger : net.minecraft.core.registries.BuiltInRegistries.TRIGGER_TYPES) {
+                            if (trigger instanceof net.minecraft.advancements.criterion.SimpleCriterionTrigger<?>) {
+                                helper.assertFalse(
+                                        sharedMap(net.minecraft.advancements.criterion.SimpleCriterionTrigger.class, trigger, "players").containsKey(own),
+                                        "the fake player registered a listener on a shared trigger");
+                            }
+                        }
+                    })
+                    .thenSucceed();
+        });
+    }
+
+    private static java.util.Map<?, ?> sharedMap(Class<?> owner, Object instance, String field) {
+        try {
+            java.lang.reflect.Field f = owner.getDeclaredField(field);
+            f.setAccessible(true);
+            return (java.util.Map<?, ?>) f.get(instance);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     /**
      * Not {@code TicketType.FORCED}: at distance 2 that ticket equals the one {@code
      * setChunkForced} adds, and this test's end listener runs after the runner has
