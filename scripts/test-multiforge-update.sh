@@ -71,6 +71,12 @@ TOML=$(sum config/multiforge-server.toml)
 JVM=$(sum user_jvm_args.txt)
 MOD=$(sum mods/notes.txt)
 WORLD=$(sum world/marker.txt)
+# Plant a sentinel rollback point. A version-changing update replaces it with a real
+# one (asserted below); a same-version update must leave it exactly as it was —
+# re-installing the same build is the one update that must never bury an operator's
+# existing way back.
+mkdir -p .multiforge-backup/versions/sentinel-version
+echo sentinel-version >.multiforge-backup/VERSION
 
 echo "== updating"
 update || fail "updater exited non-zero"
@@ -80,16 +86,22 @@ if [ "$NEW" != "$OLD" ]; then
     pass "run.sh launches $NEW (was $OLD)"
 else
     # The nightly's "before" is the latest published release; the first nightly
-    # after a release finds latest == this build (run 42014804473). A same-version
-    # update is still a full pass: the asset checks below prove the new bits were
-    # installed, and rollback/roll-forward still swap the backup point.
+    # after a release finds latest == this build (runs 42014804473, 45406319871).
+    # A same-version update is still a full pass — the asset checks below prove the
+    # new bits were installed — but it creates no rollback point of its own: it
+    # keeps whatever was there, so the sentinel planted above must survive.
     pass "run.sh launches $NEW (same-version update: the latest release is this build)"
 fi
 [ "$(count_versions)" = 1 ] || fail "expected one version under $LIBS, found: $(ls "$LIBS")"
 [ -d "$LIBS/$NEW" ] || fail "$LIBS/$NEW missing"
 pass "exactly one version folder"
-[ -d ".multiforge-backup/versions/$OLD" ] && [ "$(cat .multiforge-backup/VERSION)" = "$OLD" ] || fail "rollback point for $OLD missing"
-pass "old version parked in .multiforge-backup"
+if [ "$NEW" != "$OLD" ]; then
+    [ -d ".multiforge-backup/versions/$OLD" ] && [ "$(cat .multiforge-backup/VERSION)" = "$OLD" ] || fail "rollback point for $OLD missing"
+    pass "old version parked in .multiforge-backup"
+else
+    [ -d ".multiforge-backup/versions/sentinel-version" ] && [ "$(cat .multiforge-backup/VERSION)" = "sentinel-version" ] || fail "same-version update lost the pre-existing rollback point"
+    pass "same-version update kept the pre-existing rollback point"
+fi
 [ "$(sum server.jar)" = "$(sum "$ASSETS/server.jar")" ] || fail "server.jar is not the release's"
 [ "$(sum multiforge-scanner.jar)" = "$(sum "$ASSETS/multiforge-scanner.jar")" ] || fail "multiforge-scanner.jar is not the release's"
 pass "server.jar and multiforge-scanner.jar installed"
@@ -137,9 +149,21 @@ pass "updater refused while the server ran"
 echo "== re-running the update (same version)"
 update || fail "second update exited non-zero"
 [ "$(launched)" = "$NEW" ] && [ "$(count_versions)" = 1 ] || fail "second update changed the install"
-[ "$(cat .multiforge-backup/VERSION)" = "$OLD" ] || fail "second update lost the rollback point"
+if [ "$NEW" != "$OLD" ]; then
+    [ "$(cat .multiforge-backup/VERSION)" = "$OLD" ] || fail "second update lost the rollback point"
+else
+    [ "$(cat .multiforge-backup/VERSION)" = "sentinel-version" ] || fail "second update lost the pre-existing rollback point"
+fi
 [ "$(sum config/multiforge-server.toml)" = "$TOML" ] || fail "config changed on re-run"
 pass "re-run is idempotent and keeps the rollback point"
+
+if [ "$NEW" = "$OLD" ]; then
+    # Nothing real to roll back to (the sentinel names no installed version), and
+    # the rollback mechanics are covered on every night the build differs from the
+    # latest release — which is the normal state between releases.
+    echo "all updater checks passed (same-version pass: rollback swap not applicable)"
+    exit 0
+fi
 
 echo "== rolling back"
 update --rollback || fail "rollback exited non-zero"
