@@ -1,5 +1,27 @@
 # CHANGELOG
 
+## v1.12.7 — strict mode no longer dies on heavy-but-legal ticks
+
+**Upgrade if you run `mode = "strict"`** — this release fixes a server
+crash that class of setup could hit.
+
+- **Fixed: a strict-mode server crash on legal heavy work.** Strict mode
+  treated any region tick body past the 500 ms *warning* threshold as
+  fatal, so a chunk-load burst (players spreading out, a teleport
+  cascade, a modpack's first-visit worldgen) could throw
+  `RegionTickOverrunException` out of the tick loop and stop the server
+  with "Exception ticking world". Region ticks now warn at 500 ms in
+  every mode and throw only in strict mode, and only past a 10-second
+  fatal bar (`-Dmultiforge.watchdog.strict-fatal-ms` to tune). Found by
+  the nightly's 12-bot spread bench, whose placement phase killed its
+  own server at 620 ms.
+- The updater now provably keeps your rollback point across a
+  same-version re-install (the nightly watches for this; it is also what
+  happens when you re-run the updater with no new release out).
+- Internal: build-plugin and CI updates (moddev-gradle 2.0.148 — the
+  band the upcoming Minecraft 26.1 line builds on — and routine action
+  bumps), plus the port plan for the 26.1 / All the Mods 11 line.
+
 ## v1.12.6 — Modded block entities set up safely
 
 **Upgrade if your modpack has machines or cables that join a shared network**,
