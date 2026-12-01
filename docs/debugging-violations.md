@@ -89,12 +89,12 @@ runtime detector at all.
 
 ## Strict mode for regression runs
 
-Strict mode turns every ownership violation and every region-tick overrun
+Strict mode turns every ownership violation and every region-tick overrun past the strict fatal bar (10 s default — a plain overrun past the 500 ms warn threshold stays a warning, so heavy-but-legal work like a chunk-load burst cannot kill the server)
 into an exception:
 
 | How | Effect |
 |---|---|
-| `[mtserver] mode = "strict"` in `config/multiforge-server.toml`, `/multiforge config mode strict`, or `-Dmultiforge.mode=strict` | Ownership violations throw `OwnershipViolationException`; `region-tick.overrun` throws `RegionTickOverrunException`; `region-tick.dispatch.overrun` throws `RegionDispatchOverrunException`. |
+| `[mtserver] mode = "strict"` in `config/multiforge-server.toml`, `/multiforge config mode strict`, or `-Dmultiforge.mode=strict` | Ownership violations throw `OwnershipViolationException`; `region-tick.overrun` throws `RegionTickOverrunException` from the 10 s fatal bar; `region-tick.dispatch.overrun` throws `RegionDispatchOverrunException`. |
 | `[violations] policy = "fail"` / `/multiforge config policy fail` | Ownership violations throw; overruns still only warn. |
 
 An exception on a region worker is rethrown on the server thread once the

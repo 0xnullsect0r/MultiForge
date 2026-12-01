@@ -62,9 +62,30 @@ class RegionTickWatchdogTest {
     }
 
     @Test
-    void slowTickInStrictModeThrows() {
+    void heavyButLegalTickInStrictModeWarnsWithoutThrowing() {
+        // Strict mode keeps the regression gate for pathological ticks, but the
+        // fatal bar sits far above the warn threshold: a real strict-mode server
+        // must survive legal heavy work (the nightly x8StrictSwarm placement
+        // phase, run 46542046596, killed the server on a 620ms chunk-load tick).
         Region region = new ThreadedRegionizer(WORLD, 0).addChunk(new ChunkPos(0, 0));
         RegionTickWatchdog.setWarnMsForTesting(0);
+        RegionTickWatchdog.setModeForTesting(RegionTickWatchdog.Mode.STRICT);
+
+        RegionTickWatchdog.enterTick(region);
+        try {
+            Thread.sleep(1);
+        } catch (InterruptedException ignored) {
+        }
+        RegionTickWatchdog.exitTick(region); // must NOT throw at ~1ms
+
+        assertThat(ProbeRegistry.get("region-tick.overrun")).isEqualTo(1);
+    }
+
+    @Test
+    void pathologicalTickInStrictModeStillThrows() {
+        Region region = new ThreadedRegionizer(WORLD, 0).addChunk(new ChunkPos(0, 0));
+        RegionTickWatchdog.setWarnMsForTesting(0);
+        RegionTickWatchdog.setStrictFatalMsForTesting(0);
         RegionTickWatchdog.setModeForTesting(RegionTickWatchdog.Mode.STRICT);
 
         RegionTickWatchdog.enterTick(region);
@@ -122,6 +143,7 @@ class RegionTickWatchdogTest {
     void designedWaitsDoNotCountTowardAnOverrun() throws Exception {
         Region region = new ThreadedRegionizer(WORLD, 0).addChunk(new ChunkPos(0, 0));
         RegionTickWatchdog.setWarnMsForTesting(100);
+        RegionTickWatchdog.setStrictFatalMsForTesting(100);
         RegionTickWatchdog.setModeForTesting(RegionTickWatchdog.Mode.STRICT);
         RegionTickWatchdog.enterTick(region);
         RegionTickWatchdog.beginWait();
