@@ -83,8 +83,33 @@ public final class SwarmBench {
         // clients, so with a pack that requires client mods use swarmMode=armor-stand.
         Path modpackDir = Atm10Bench.resolveModpack();
         if (modpackDir != null) {
+            // mftest_channels (bench.testmods) rides along so, after boot, the
+            // bots can advertise the pack's channels and pass negotiation.
+            Path modsDir = modpackDir.resolve("mods");
+            String testmods = System.getProperty("bench.testmods", "").trim();
+            if (!testmods.isEmpty()) {
+                Path merged = Path.of(
+                                System.getProperty("bench.bootLog", "multiforge-bench/build/bench-logs/swarm-boot.log"))
+                        .toAbsolutePath()
+                        .getParent()
+                        .resolve("swarm-mods");
+                HeadlessServerRunner.deleteRecursively(merged);
+                Files.createDirectories(merged);
+                try (var stream = Files.list(modsDir)) {
+                    for (Path jar :
+                            (Iterable<Path>) stream.filter(p -> p.toString().endsWith(".jar"))::iterator) {
+                        Files.copy(jar, merged.resolve(jar.getFileName()));
+                    }
+                }
+                for (String jar : testmods.split(",")) {
+                    Files.copy(
+                            Path.of(jar.trim()),
+                            merged.resolve(Path.of(jar.trim()).getFileName()));
+                }
+                modsDir = merged;
+            }
             Path configDir = modpackDir.resolve("config");
-            config = config.withMods(modpackDir.resolve("mods"), Files.isDirectory(configDir) ? configDir : null);
+            config = config.withMods(modsDir, Files.isDirectory(configDir) ? configDir : null);
             System.out.println("SwarmBench: modpack=" + modpackDir.toAbsolutePath());
             if (Boolean.getBoolean("bench.modBlocks")) {
                 modBlocks = ModBlockChurn.scan(modpackDir.resolve("mods"));
@@ -113,7 +138,14 @@ public final class SwarmBench {
             boolean ok;
             if (mode.equals("bots")) {
                 try {
-                    ok = runBots(runner, metrics, players, spread, renderDistance, churnDuration, extra);
+                    // The pack's channels, dumped by mftest_channels at server
+                    // start, become the bots' neoforge:register advertisement;
+                    // without it a pack server rejects them as vanilla clients.
+                    Path channelsDump = config.install().dir().resolve("multiforge-bench-channels.txt");
+                    byte[] channels = Files.isRegularFile(channelsDump)
+                            ? NeoForgeNegotiation.encodeChannelsFile(channelsDump)
+                            : null;
+                    ok = runBots(runner, metrics, players, spread, renderDistance, churnDuration, extra, channels);
                 } catch (IOException e) {
                     // The server died mid-run (RCON dropped): record that instead of
                     // leaving no result behind.
@@ -271,9 +303,11 @@ public final class SwarmBench {
             int spread,
             int renderDistance,
             Duration duration,
-            Map<String, Object> extra)
+            Map<String, Object> extra,
+            byte[] negotiationChannels)
             throws IOException, InterruptedException {
         try (BotSwarm swarm = new BotSwarm("127.0.0.1", runner.gamePort(), renderDistance)) {
+            swarm.setNegotiationChannels(negotiationChannels);
             // Bots stand still until they are placed: hundreds of players walking at
             // the spawn point is quadratic entity-tracking work no server survives,
             // and not what a real server sees.
