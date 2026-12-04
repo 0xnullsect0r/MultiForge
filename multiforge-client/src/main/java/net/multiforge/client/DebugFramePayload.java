@@ -17,7 +17,7 @@ import java.util.Objects;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /**
  * NeoForge {@link CustomPacketPayload} wrapper for a single raw {@code
@@ -38,7 +38,7 @@ import net.minecraft.resources.ResourceLocation;
 public record DebugFramePayload(byte[] data) implements CustomPacketPayload {
 
     public static final CustomPacketPayload.Type<DebugFramePayload> TYPE =
-            new CustomPacketPayload.Type<>(ResourceLocation.parse(DebugChannelClient.CHANNEL_ID));
+            new CustomPacketPayload.Type<>(Identifier.parse(DebugChannelClient.CHANNEL_ID));
 
     public static final StreamCodec<ByteBuf, DebugFramePayload> STREAM_CODEC =
             ByteBufCodecs.BYTE_ARRAY.map(DebugFramePayload::new, DebugFramePayload::data);

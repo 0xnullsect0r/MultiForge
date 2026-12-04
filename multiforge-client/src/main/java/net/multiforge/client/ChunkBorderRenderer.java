@@ -12,18 +12,15 @@
  */
 package net.multiforge.client;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.awt.Color;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.debug.DebugRenderer;
+import net.minecraft.gizmos.Gizmos;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
 /**
  * Draws vertical strips along the seams where two adjacent chunks
@@ -55,8 +52,15 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
  * version 2 — this draws <b>nothing</b>. There is deliberately no
  * fallback to the old hash: inventing a plausible-looking boundary is
  * the defect being fixed.
+ *
+ * <p>26.1: NeoForge's stage-based level render is gone; this is now a
+ * {@link DebugRenderer.SimpleDebugRenderer} that emits {@link Gizmos}
+ * lines (exactly how Vanilla's own chunk-border renderer draws), so the
+ * engine owns batching and camera handling. Registered via {@code
+ * RegisterDebugRenderersEvent}; the emit hook runs every frame, not
+ * only while F3 is open, so the v1.3.16 always-on behaviour is kept.
  */
-public final class ChunkBorderRenderer {
+public final class ChunkBorderRenderer implements DebugRenderer.SimpleDebugRenderer {
 
     private static final float LINE_ALPHA = 0.75F;
 
@@ -66,12 +70,15 @@ public final class ChunkBorderRenderer {
         this.state = state;
     }
 
-    @SubscribeEvent
-    public void onRenderLevelStage(RenderLevelStageEvent event) {
+    @Override
+    public void emitGizmos(
+            double camX,
+            double camY,
+            double camZ,
+            net.minecraft.util.debug.DebugValueAccess debugValues,
+            net.minecraft.client.renderer.culling.Frustum frustum,
+            float partialTicks) {
         if (!state.overlaysEnabled() || !MultiForgeDebugConfig.CHUNK_BORDERS.get()) {
-            return;
-        }
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -80,26 +87,24 @@ public final class ChunkBorderRenderer {
         if (level == null || player == null) {
             return;
         }
-        if (!state.hasOwnershipFor(level.dimension().location().toString())) {
+        if (!state.hasOwnershipFor(level.dimension().identifier().toString())) {
             return;
         }
 
         int radius = MultiForgeDebugConfig.BORDER_RADIUS_CHUNKS.get();
-        Vec3 camPos = event.getCamera().getPosition();
-        PoseStack poseStack = event.getPoseStack();
-        MultiBufferSource.BufferSource bufferSource = mc.renderBuffers().bufferSource();
-        VertexConsumer consumer = bufferSource.getBuffer(RenderType.lines());
         ChunkPos center = player.chunkPosition();
 
         // A region owns whole chunks, so a seam runs from the bottom of the
-        // world to the build limit, like the pin box.
-        double yLow = level.getMinBuildHeight();
-        double yHigh = level.getMaxBuildHeight();
+        // world to the build limit, like the pin box. getMaxY() is inclusive,
+        // hence the +1 for an exclusive top (Vanilla's own border renderer
+        // does the same).
+        double yLow = level.getMinY();
+        double yHigh = level.getMaxY() + 1.0;
 
         for (int dx = -radius; dx <= radius; dx++) {
             for (int dz = -radius; dz <= radius; dz++) {
-                int chunkX = center.x + dx;
-                int chunkZ = center.z + dz;
+                int chunkX = center.x() + dx;
+                int chunkZ = center.z() + dz;
                 Long here = state.regionIdAtChunk(chunkX, chunkZ);
                 if (here == null) {
                     // Section not loaded / not owned — no seam to draw.
@@ -110,7 +115,7 @@ public final class ChunkBorderRenderer {
                 if (dz > -radius) {
                     Long north = state.regionIdAtChunk(chunkX, chunkZ - 1);
                     if (differs(here, north)) {
-                        drawSeamZ(poseStack, consumer, camPos, chunkX, chunkZ, yLow, yHigh, here);
+                        drawSeamZ(camX, camY, camZ, chunkX, chunkZ, yLow, yHigh, here);
                     }
                 }
 
@@ -118,13 +123,11 @@ public final class ChunkBorderRenderer {
                 if (dx > -radius) {
                     Long west = state.regionIdAtChunk(chunkX - 1, chunkZ);
                     if (differs(here, west)) {
-                        drawSeamX(poseStack, consumer, camPos, chunkX, chunkZ, yLow, yHigh, here);
+                        drawSeamX(camX, camY, camZ, chunkX, chunkZ, yLow, yHigh, here);
                     }
                 }
             }
         }
-
-        bufferSource.endBatch(RenderType.lines());
     }
 
     /**
@@ -139,75 +142,41 @@ public final class ChunkBorderRenderer {
 
     /** Vertical wall at the north edge of (chunkX, chunkZ) — from (x, z) to (x+16, z). */
     private static void drawSeamZ(
-            PoseStack poseStack,
-            VertexConsumer consumer,
-            Vec3 camPos,
-            int chunkX,
-            int chunkZ,
-            double yLow,
-            double yHigh,
-            long regionId) {
-        double x0 = chunkX * 16.0 - camPos.x;
+            double camX, double camY, double camZ, int chunkX, int chunkZ, double yLow, double yHigh, long regionId) {
+        double x0 = chunkX * 16.0;
         double x1 = x0 + 16.0;
-        double z = chunkZ * 16.0 - camPos.z;
-        double y0 = yLow - camPos.y;
-        double y1 = yHigh - camPos.y;
-        float[] rgb = colorFor(regionId);
-        drawLine(poseStack, consumer, x0, y0, z, x1, y0, z, rgb);
-        drawLine(poseStack, consumer, x0, y1, z, x1, y1, z, rgb);
-        drawLine(poseStack, consumer, x0, y0, z, x0, y1, z, rgb);
-        drawLine(poseStack, consumer, x1, y0, z, x1, y1, z, rgb);
+        double z = chunkZ * 16.0;
+        drawWall(camX, camY, camZ, x0, x1, z, z, yLow, yHigh, regionId);
     }
 
     /** Vertical wall at the west edge of (chunkX, chunkZ) — from (x, z) to (x, z+16). */
     private static void drawSeamX(
-            PoseStack poseStack,
-            VertexConsumer consumer,
-            Vec3 camPos,
-            int chunkX,
-            int chunkZ,
+            double camX, double camY, double camZ, int chunkX, int chunkZ, double yLow, double yHigh, long regionId) {
+        double x = chunkX * 16.0;
+        double z0 = chunkZ * 16.0;
+        double z1 = z0 + 16.0;
+        drawWall(camX, camY, camZ, x, x, z0, z1, yLow, yHigh, regionId);
+    }
+
+    /** The four edges of one vertical wall rectangle, in camera-relative coordinates. */
+    private static void drawWall(
+            double camX,
+            double camY,
+            double camZ,
+            double x0,
+            double x1,
+            double z0,
+            double z1,
             double yLow,
             double yHigh,
             long regionId) {
-        double x = chunkX * 16.0 - camPos.x;
-        double z0 = chunkZ * 16.0 - camPos.z;
-        double z1 = z0 + 16.0;
-        double y0 = yLow - camPos.y;
-        double y1 = yHigh - camPos.y;
-        float[] rgb = colorFor(regionId);
-        drawLine(poseStack, consumer, x, y0, z0, x, y0, z1, rgb);
-        drawLine(poseStack, consumer, x, y1, z0, x, y1, z1, rgb);
-        drawLine(poseStack, consumer, x, y0, z0, x, y1, z0, rgb);
-        drawLine(poseStack, consumer, x, y0, z1, x, y1, z1, rgb);
-    }
-
-    private static void drawLine(
-            PoseStack poseStack,
-            VertexConsumer consumer,
-            double x0,
-            double y0,
-            double z0,
-            double x1,
-            double y1,
-            double z1,
-            float[] rgb) {
-        var pose = poseStack.last();
-        var matrix = pose.pose();
-        float nx = (float) (x1 - x0);
-        float ny = (float) (y1 - y0);
-        float nz = (float) (z1 - z0);
-        float len = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
-        if (len > 0) {
-            nx /= len;
-            ny /= len;
-            nz /= len;
-        }
-        consumer.addVertex(matrix, (float) x0, (float) y0, (float) z0)
-                .setColor(rgb[0], rgb[1], rgb[2], LINE_ALPHA)
-                .setNormal(pose, nx, ny, nz);
-        consumer.addVertex(matrix, (float) x1, (float) y1, (float) z1)
-                .setColor(rgb[0], rgb[1], rgb[2], LINE_ALPHA)
-                .setNormal(pose, nx, ny, nz);
+        int argb = argbFor(regionId);
+        // The rectangle spans (x0,z0)→(x1,z1); a seam keeps one axis fixed
+        // (z0==z1 for a north wall, x0==x1 for a west wall).
+        Gizmos.line(new Vec3(x0 - camX, yLow - camY, z0 - camZ), new Vec3(x1 - camX, yLow - camY, z1 - camZ), argb);
+        Gizmos.line(new Vec3(x0 - camX, yHigh - camY, z0 - camZ), new Vec3(x1 - camX, yHigh - camY, z1 - camZ), argb);
+        Gizmos.line(new Vec3(x0 - camX, yLow - camY, z0 - camZ), new Vec3(x0 - camX, yHigh - camY, z0 - camZ), argb);
+        Gizmos.line(new Vec3(x1 - camX, yLow - camY, z1 - camZ), new Vec3(x1 - camX, yHigh - camY, z1 - camZ), argb);
     }
 
     /** Stable per-region hue — a region keeps its colour for as long as it exists. */
@@ -216,5 +185,11 @@ public final class ChunkBorderRenderer {
         float hue = (hash & 0xFFFFFF) / (float) 0xFFFFFF;
         int rgb = Color.HSBtoRGB(hue, 0.65F, 1.0F);
         return new float[] {((rgb >> 16) & 0xFF) / 255F, ((rgb >> 8) & 0xFF) / 255F, (rgb & 0xFF) / 255F};
+    }
+
+    /** {@link #colorFor(long)} as a packed ARGB gizmo colour. */
+    static int argbFor(long regionId) {
+        float[] rgb = colorFor(regionId);
+        return ARGB.colorFromFloat(LINE_ALPHA, rgb[0], rgb[1], rgb[2]);
     }
 }

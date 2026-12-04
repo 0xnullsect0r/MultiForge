@@ -1,5 +1,5 @@
 {
-  "key.categories.multiforge_debug": "MultiForge Debug",
+  "key.category.multiforge_debug.debug": "MultiForge Debug",
   "key.multiforge_debug.toggle_overlays": "Toggle overlays",
 
   "multiforge_debug.overlays.on": "MultiForge overlays: on",

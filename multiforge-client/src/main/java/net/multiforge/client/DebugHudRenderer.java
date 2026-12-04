@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.multiforge.client.wire.DebugPacketCodec;
 import net.multiforge.client.wire.DebugPayload;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -81,25 +81,31 @@ public final class DebugHudRenderer {
         // has arrived — matches what docs/client-mod-guide.md §2.1
         // promises. Old behavior only showed the HUD while F3 was held.
         Minecraft mc = Minecraft.getInstance();
-        GuiGraphics graphics = event.getGuiGraphics();
+        // 26.1: GuiGraphics is gone; the GUI draw surface is
+        // GuiGraphicsExtractor (drawString → text, same coordinates).
+        GuiGraphicsExtractor graphics = event.getGuiGraphics();
         Font font = mc.font;
 
         int y = MARGIN;
         // v1.3.16: top-left, not bottom-left.
         if (MultiForgeDebugConfig.HUD.get()) {
             String worldId =
-                    mc.level == null ? null : mc.level.dimension().location().toString();
+                    mc.level == null ? null : mc.level.dimension().identifier().toString();
             List<String> summary = mc.player == null
                     ? buildSummaryLines(state, worldId)
-                    : buildSummaryLines(state, worldId, mc.player.chunkPosition().x, mc.player.chunkPosition().z);
+                    : buildSummaryLines(
+                            state,
+                            worldId,
+                            mc.player.chunkPosition().x(),
+                            mc.player.chunkPosition().z());
             for (String line : summary) {
-                graphics.drawString(font, line, MARGIN, y, TEXT_COLOR);
+                graphics.text(font, line, MARGIN, y, TEXT_COLOR);
                 y += LINE_HEIGHT;
             }
         }
         if (MultiForgeDebugConfig.REGION_LIST.get()) {
             for (String line : buildRegionLines(state, MultiForgeDebugConfig.REGION_LIST_MAX_ROWS.get())) {
-                graphics.drawString(font, line, MARGIN, y, TEXT_COLOR);
+                graphics.text(font, line, MARGIN, y, TEXT_COLOR);
                 y += LINE_HEIGHT;
             }
         }
@@ -110,7 +116,7 @@ public final class DebugHudRenderer {
             int screenWidth = graphics.guiWidth();
             for (String row : rows) {
                 int x = screenWidth - MARGIN - font.width(row);
-                graphics.drawString(font, row, x, rowY, WARN_COLOR);
+                graphics.text(font, row, x, rowY, WARN_COLOR);
                 rowY += LINE_HEIGHT;
             }
         }

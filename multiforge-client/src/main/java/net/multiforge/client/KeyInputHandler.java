@@ -50,10 +50,13 @@ public final class KeyInputHandler {
             onToggled.run();
             Minecraft mc = Minecraft.getInstance();
             if (mc.player != null) {
-                mc.player.displayClientMessage(
+                // 26.1: displayClientMessage(Component, overlay) is gone; the
+                // actionbar path is Gui.setOverlayMessage (what vanilla's own
+                // ClientboundSetActionBarTextPacket handler calls).
+                mc.gui.setOverlayMessage(
                         Component.translatable(
                                 nowEnabled ? "multiforge_debug.overlays.on" : "multiforge_debug.overlays.off"),
-                        true);
+                        false);
             }
         }
     }

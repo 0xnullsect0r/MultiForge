@@ -18,11 +18,13 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
+import net.neoforged.neoforge.client.event.RegisterDebugRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -78,8 +80,9 @@ public final class MultiForgeDebugMod {
         IConfigScreenFactory configScreen = ConfigurationScreen::new;
         modContainer.registerExtensionPoint(IConfigScreenFactory.class, configScreen);
 
-        modEventBus.addListener((RegisterPayloadHandlersEvent event) ->
-                DebugPayloadRegistration.register(event, channelClient, state, subscriptions));
+        modEventBus.addListener((RegisterPayloadHandlersEvent event) -> DebugPayloadRegistration.declareChannel(event));
+        modEventBus.addListener((RegisterClientPayloadHandlersEvent event) ->
+                DebugPayloadRegistration.registerClient(event, channelClient, state, subscriptions));
 
         // Editing an overlay toggle changes the subscription mask, so push
         // it immediately rather than waiting for the next thing that
@@ -101,9 +104,14 @@ public final class MultiForgeDebugMod {
         modEventBus.addListener((RegisterKeyMappingsEvent event) -> MultiForgeKeyMappings.register(event));
 
         NeoForge.EVENT_BUS.register(new DebugHudRenderer(state));
-        NeoForge.EVENT_BUS.register(new ChunkBorderRenderer(state));
-        NeoForge.EVENT_BUS.register(new HeatmapRenderer(state));
-        NeoForge.EVENT_BUS.register(new PinRenderer(state));
+        // 26.1: the three world renderers are no longer stage-event
+        // handlers; they emit debug gizmos through Vanilla's renderer
+        // (see their class javadocs) and are registered on the mod bus.
+        modEventBus.addListener((RegisterDebugRenderersEvent event) -> {
+            event.register(new ChunkBorderRenderer(state));
+            event.register(new HeatmapRenderer(state));
+            event.register(new PinRenderer(state));
+        });
         NeoForge.EVENT_BUS.register(new KeyInputHandler(state, () -> resync(state, subscriptions)));
         // v1.3.16: reset the per-connection subscription on disconnect so
         // hopping between MultiForge servers in one session works.
@@ -126,6 +134,7 @@ public final class MultiForgeDebugMod {
         if (state.hello() == null || state.protocolUnsupported()) {
             return;
         }
-        subscriptions.syncIfChanged(bytes -> PacketDistributor.sendToServer(new DebugFramePayload(bytes)));
+        // 26.1: serverbound sends moved to the client-source-set distributor.
+        subscriptions.syncIfChanged(bytes -> ClientPacketDistributor.sendToServer(new DebugFramePayload(bytes)));
     }
 }

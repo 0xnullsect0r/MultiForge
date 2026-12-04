@@ -14,6 +14,7 @@ package net.multiforge.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import org.lwjgl.glfw.GLFW;
@@ -30,8 +31,13 @@ import org.lwjgl.glfw.GLFW;
  */
 public final class MultiForgeKeyMappings {
 
-    /** Vanilla-style category translation key. Rendered in the Controls menu. */
-    public static final String CATEGORY = "key.categories.multiforge_debug";
+    /**
+     * The Controls-menu category. 26.1: the {@code String} category is gone —
+     * a {@link KeyMapping.Category} record keyed by {@link Identifier}, with
+     * translation key {@code key.category.<namespace>.<path>}.
+     */
+    public static final KeyMapping.Category CATEGORY =
+            new KeyMapping.Category(Identifier.fromNamespaceAndPath("multiforge_debug", "debug"));
 
     public static final KeyMapping TOGGLE_OVERLAYS = new KeyMapping(
             "key.multiforge_debug.toggle_overlays",
@@ -43,6 +49,7 @@ public final class MultiForgeKeyMappings {
     private MultiForgeKeyMappings() {}
 
     public static void register(RegisterKeyMappingsEvent event) {
+        event.registerCategory(CATEGORY);
         event.register(TOGGLE_OVERLAYS);
     }
 }
