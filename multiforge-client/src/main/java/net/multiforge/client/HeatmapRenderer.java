@@ -12,19 +12,17 @@
  */
 package net.multiforge.client;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.debug.DebugRenderer;
+import net.minecraft.gizmos.GizmoStyle;
+import net.minecraft.gizmos.Gizmos;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.multiforge.client.wire.DebugPacketCodec;
 import net.multiforge.client.wire.DebugPayload;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import org.joml.Matrix4f;
 
 /**
  * Blends a translucent per-chunk tint over the ground near the player,
@@ -42,15 +40,22 @@ import org.joml.Matrix4f;
  * was one flat sheet per chunk at the player's feet, which floated over
  * low ground, vanished under high ground and moved up and down with the
  * player.
+ *
+ * <p>26.1: NeoForge's stage-based level render is gone; this is now a
+ * {@link DebugRenderer.SimpleDebugRenderer} that emits filled {@link
+ * Gizmos#rect} quads per cell, in camera-relative coordinates like
+ * Vanilla's own debug gizmos. Registered via {@code
+ * RegisterDebugRenderersEvent}; the emit hook runs every frame, not only
+ * while F3 is open, so the v1.3.16 always-on behaviour is kept.
  */
-public final class HeatmapRenderer {
+public final class HeatmapRenderer implements DebugRenderer.SimpleDebugRenderer {
 
     /** Per-chunk scale (protocol 4+): ms per tick one chunk costs. */
     static final float[] CHUNK_SCALE = {0.1F, 1.0F, 5.0F};
     /** Region-average scale (older servers): ms per tick of the whole region. */
     static final float[] REGION_SCALE = {5.0F, 20.0F, 50.0F};
 
-    private static final int ALPHA = 110;
+    private static final float ALPHA = 110F / 255F;
     /** Lifts each cell just above the surface so it does not z-fight the ground. */
     private static final double SURFACE_OFFSET = 0.05;
     /** Cell size in blocks: a chunk is drawn as (16 / CELL)² cells following the terrain. */
@@ -64,12 +69,15 @@ public final class HeatmapRenderer {
         this.state = state;
     }
 
-    @SubscribeEvent
-    public void onRenderLevelStage(RenderLevelStageEvent event) {
+    @Override
+    public void emitGizmos(
+            double camX,
+            double camY,
+            double camZ,
+            net.minecraft.util.debug.DebugValueAccess debugValues,
+            net.minecraft.client.renderer.culling.Frustum frustum,
+            float partialTicks) {
         if (!state.overlaysEnabled() || !MultiForgeDebugConfig.HEATMAP.get()) {
-            return;
-        }
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -82,24 +90,15 @@ public final class HeatmapRenderer {
         if (heatmap == null || heatmap.heats().isEmpty()) {
             return;
         }
-        if (!heatmap.worldId().equals(level.dimension().location().toString())) {
+        if (!heatmap.worldId().equals(level.dimension().identifier().toString())) {
             return;
         }
 
-        Vec3 camPos = event.getCamera().getPosition();
-        int playerChunkX = player.chunkPosition().x;
-        int playerChunkZ = player.chunkPosition().z;
+        int playerChunkX = player.chunkPosition().x();
+        int playerChunkZ = player.chunkPosition().z();
         int radius = Math.min(MAX_RADIUS_CHUNKS, mc.options.getEffectiveRenderDistance());
 
-        PoseStack poseStack = event.getPoseStack();
-        poseStack.pushPose();
-        // RenderLevelStageEvent's pose is camera-relative, so vertices given in
-        // world space are offset by the full camera position.
-        poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
-        Matrix4f pose = poseStack.last().pose();
-
         float[] scale = scaleFor(state.serverProtocol());
-        VertexConsumer consumer = mc.renderBuffers().bufferSource().getBuffer(RenderType.debugQuads());
         for (DebugPayload.ChunkHeat heat : heatmap.heats()) {
             if (Math.abs(heat.chunkX() - playerChunkX) > radius || Math.abs(heat.chunkZ() - playerChunkZ) > radius) {
                 continue;
@@ -107,27 +106,23 @@ public final class HeatmapRenderer {
             if (!level.hasChunk(heat.chunkX(), heat.chunkZ())) {
                 continue;
             }
-            int[] rgba = colorFor(heat.heatMspt(), scale);
+            GizmoStyle style = GizmoStyle.fill(argbFor(heat.heatMspt(), scale));
             int bx = heat.chunkX() * 16;
             int bz = heat.chunkZ() * 16;
             for (int cx = 0; cx < 16; cx += CELL) {
                 for (int cz = 0; cz < 16; cz += CELL) {
                     // Surface height at the cell's centre; the cell lies just above it.
-                    float y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx + cx + CELL / 2, bz + cz + CELL / 2)
-                            + (float) SURFACE_OFFSET;
-                    float x0 = bx + cx;
-                    float z0 = bz + cz;
-                    float x1 = x0 + CELL;
-                    float z1 = z0 + CELL;
-                    consumer.addVertex(pose, x0, y, z0).setColor(rgba[0], rgba[1], rgba[2], rgba[3]);
-                    consumer.addVertex(pose, x0, y, z1).setColor(rgba[0], rgba[1], rgba[2], rgba[3]);
-                    consumer.addVertex(pose, x1, y, z1).setColor(rgba[0], rgba[1], rgba[2], rgba[3]);
-                    consumer.addVertex(pose, x1, y, z0).setColor(rgba[0], rgba[1], rgba[2], rgba[3]);
+                    double y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx + cx + CELL / 2, bz + cz + CELL / 2)
+                            + SURFACE_OFFSET
+                            - camY;
+                    Vec3 sw = new Vec3(bx + cx - camX, y, bz + cz - camZ);
+                    Vec3 se = new Vec3(bx + cx - camX, y, bz + cz + CELL - camZ);
+                    Vec3 ne = new Vec3(bx + cx + CELL - camX, y, bz + cz + CELL - camZ);
+                    Vec3 nw = new Vec3(bx + cx + CELL - camX, y, bz + cz - camZ);
+                    Gizmos.rect(sw, se, ne, nw, style);
                 }
             }
         }
-        mc.renderBuffers().bufferSource().endBatch(RenderType.debugQuads());
-        poseStack.popPose();
     }
 
     /** The colour scale for what a server speaking {@code protocol} puts in the heat slot. */
@@ -154,6 +149,12 @@ public final class HeatmapRenderer {
             r = 1F;
             g = 1F - t;
         }
-        return new int[] {(int) (r * 255), (int) (g * 255), 0, ALPHA};
+        return new int[] {(int) (r * 255), (int) (g * 255), 0, (int) (ALPHA * 255)};
+    }
+
+    /** {@link #colorFor(float, float[])} as a packed ARGB gizmo colour. */
+    static int argbFor(float mspt, float[] scale) {
+        int[] rgba = colorFor(mspt, scale);
+        return ARGB.colorFromFloat(ALPHA, rgba[0] / 255F, rgba[1] / 255F, rgba[2] / 255F);
     }
 }

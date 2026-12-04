@@ -1,9 +1,9 @@
 # MultiForge client debug mod. Client only (do not put it in a server's
-# mods/ folder). Loads on a NeoForge 1.21.1 client; opens the multiforge:debug/v1 channel when connecting to a
+# mods/ folder). Loads on a NeoForge 26.1 client; opens the multiforge:debug/v1 channel when connecting to a
 # MultiForge server and shows the F3 overlay + chunk borders + heatmap +
 # pin selection boxes + violation side panel.
 modLoader = "javafml"
-loaderVersion = "[4,)"
+loaderVersion = "[3,)"
 license = "GPL-3.0-only"
 issueTrackerURL = "https://github.com/0xnullsect0r/MultiForge/issues"
 
@@ -17,7 +17,7 @@ and owned entity counts, a per-region detail list, real region-ownership
 seams between chunks, a tick-cost heatmap, pinned region selection boxes,
 and a live reroute/warn violation panel. Every overlay is individually
 switchable from the config screen, with F6 as a master toggle.
-Install on a NeoForge 1.21.1 client only, not on the server. The panel
+Install on a NeoForge 26.1 client only, not on the server. The panel
 stays inert if the server does not advertise multiforge:debug/v1.
 '''
 authors = "MultiForge authors"
@@ -27,13 +27,13 @@ modId = "neoforge"
 type = "required"
 # Client-only, so it follows the player's modpack rather than the server's
 # NeoForge. The floor is the oldest version this mod has been compiled against.
-versionRange = "[21.1.234,21.2)"
+versionRange = "[26.1,)"
 ordering = "NONE"
 side = "CLIENT"
 
 [[dependencies.multiforge_debug]]
 modId = "minecraft"
 type = "required"
-versionRange = "[1.21.1]"
+versionRange = "[26.1]"
 ordering = "NONE"
 side = "CLIENT"

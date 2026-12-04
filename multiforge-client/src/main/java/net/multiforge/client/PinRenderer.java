@@ -12,30 +12,35 @@
  */
 package net.multiforge.client;
 
-import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.debug.DebugRenderer;
+import net.minecraft.gizmos.GizmoStyle;
+import net.minecraft.gizmos.Gizmos;
+import net.minecraft.gizmos.TextGizmo;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.multiforge.client.wire.DebugPayload;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import org.joml.Matrix4f;
 
 /**
  * Renders each operator-created region pin as a labelled bounding
  * box in-world, from the level's bottom to its build limit: a pin owns
  * whole chunks, so the box spans them top to bottom rather than a band
  * that follows the player's height.
+ *
+ * <p>26.1: NeoForge's stage-based level render is gone; this is now a
+ * {@link DebugRenderer.SimpleDebugRenderer} drawing a {@link
+ * Gizmos#cuboid} wireframe plus a {@link Gizmos#billboardText} label,
+ * in camera-relative coordinates like Vanilla's own debug gizmos. The
+ * label rides the always-on-top layer, as Vanilla's block labels do.
+ * Registered via {@code RegisterDebugRenderersEvent}; the emit hook
+ * runs every frame, not only while F3 is open, so the v1.3.16 always-on
+ * behaviour is kept.
  */
-public final class PinRenderer {
+public final class PinRenderer implements DebugRenderer.SimpleDebugRenderer {
 
     private static final float LINE_ALPHA = 0.85F;
     private static final float BOX_RED = 1.0F;
@@ -43,9 +48,7 @@ public final class PinRenderer {
     private static final float BOX_BLUE = 0.2F;
 
     private static final float LABEL_HEIGHT_ABOVE_PLAYER = 3.0F;
-    private static final float SCALE = 0.025F;
     private static final int TEXT_COLOR = 0xFFFFFFFF;
-    private static final int BACKGROUND_COLOR = 0x40000000;
 
     private final DebugHudState state;
 
@@ -53,12 +56,15 @@ public final class PinRenderer {
         this.state = state;
     }
 
-    @SubscribeEvent
-    public void onRenderLevelStage(RenderLevelStageEvent event) {
+    @Override
+    public void emitGizmos(
+            double camX,
+            double camY,
+            double camZ,
+            net.minecraft.util.debug.DebugValueAccess debugValues,
+            net.minecraft.client.renderer.culling.Frustum frustum,
+            float partialTicks) {
         if (!state.overlaysEnabled() || !MultiForgeDebugConfig.PINS.get()) {
-            return;
-        }
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -71,63 +77,35 @@ public final class PinRenderer {
         if (pins.isEmpty()) {
             return;
         }
-        String currentWorld = level.dimension().location().toString();
-
-        Vec3 camPos = event.getCamera().getPosition();
-        PoseStack poseStack = event.getPoseStack();
-        Font font = mc.font;
-        MultiBufferSource.BufferSource bufferSource = mc.renderBuffers().bufferSource();
+        String currentWorld = level.dimension().identifier().toString();
 
         double playerY = player.getY();
-        double yLow = level.getMinBuildHeight();
-        double yHigh = level.getMaxBuildHeight();
+        // getMaxY() is inclusive; +1 gives the exclusive top the box corner needs.
+        double yLow = level.getMinY();
+        double yHigh = level.getMaxY() + 1.0;
 
         for (DebugPayload.PinBox pin : pins) {
             if (!pin.worldId().equals(currentWorld)) {
                 continue;
             }
             // Box: chunks (from) through (to) inclusive; (to+1) since chunk edges are exclusive.
-            double x0 = pin.fromChunkX() * 16.0 - camPos.x;
-            double z0 = pin.fromChunkZ() * 16.0 - camPos.z;
-            double x1 = (pin.toChunkX() + 1) * 16.0 - camPos.x;
-            double z1 = (pin.toChunkZ() + 1) * 16.0 - camPos.z;
-            double y0 = yLow - camPos.y;
-            double y1 = yHigh - camPos.y;
-
-            var consumer = bufferSource.getBuffer(RenderType.lines());
-            poseStack.pushPose();
-            LevelRenderer.renderLineBox(
-                    poseStack, consumer, new AABB(x0, y0, z0, x1, y1, z1), BOX_RED, BOX_GREEN, BOX_BLUE, LINE_ALPHA);
-            poseStack.popPose();
+            AABB box = new AABB(
+                    pin.fromChunkX() * 16.0 - camX,
+                    yLow - camY,
+                    pin.fromChunkZ() * 16.0 - camZ,
+                    (pin.toChunkX() + 1) * 16.0 - camX,
+                    yHigh - camY,
+                    (pin.toChunkZ() + 1) * 16.0 - camZ);
+            Gizmos.cuboid(box, GizmoStyle.stroke(ARGB.colorFromFloat(LINE_ALPHA, BOX_RED, BOX_GREEN, BOX_BLUE)));
 
             // Billboard label above the box's NE-top corner so it's easy
             // to correlate the label with the pin's rectangle.
-            double labelX = (pin.toChunkX() + 1) * 16.0;
-            double labelZ = pin.fromChunkZ() * 16.0;
-            double labelY = playerY + LABEL_HEIGHT_ABOVE_PLAYER;
-
-            String label = pin.id();
-            float halfWidth = font.width(label) / 2.0F;
-
-            poseStack.pushPose();
-            poseStack.translate(labelX - camPos.x, labelY - camPos.y, labelZ - camPos.z);
-            poseStack.mulPose(event.getCamera().rotation());
-            poseStack.scale(SCALE, -SCALE, SCALE);
-            Matrix4f matrix = poseStack.last().pose();
-            font.drawInBatch(
-                    label,
-                    -halfWidth,
-                    0F,
-                    TEXT_COLOR,
-                    false,
-                    matrix,
-                    bufferSource,
-                    Font.DisplayMode.NORMAL,
-                    BACKGROUND_COLOR,
-                    LightTexture.FULL_BRIGHT);
-            poseStack.popPose();
+            Vec3 labelPos = new Vec3(
+                    (pin.toChunkX() + 1) * 16.0 - camX,
+                    playerY + LABEL_HEIGHT_ABOVE_PLAYER - camY,
+                    pin.fromChunkZ() * 16.0 - camZ);
+            Gizmos.billboardText(pin.id(), labelPos, TextGizmo.Style.forColor(TEXT_COLOR))
+                    .setAlwaysOnTop();
         }
-        bufferSource.endBatch(RenderType.lines());
-        bufferSource.endBatch();
     }
 }

@@ -31,6 +31,18 @@ neoForge {
     validateAccessTransformers = true
 }
 
+// 26.1 (moddev 2.0.140): the Minecraft/NeoForge classpath the neoForge{}
+// block builds lands in its own bucket configuration (modDevCompileDependencies)
+// and from there only into main's classpath. The unit tests touch renderer
+// classes (e.g. HeatmapRenderer statics) whose superinterface is net.minecraft's
+// DebugRenderer, so the tests need the same symbols to compile and — for the
+// three that call those statics — to class-load the renderer at runtime.
+// Extend both test classpaths from that bucket; the tests themselves are
+// pure statics and never execute Minecraft code.
+configurations.matching { it.name == "testCompileClasspath" || it.name == "testRuntimeClasspath" }.configureEach {
+    extendsFrom(configurations.named("modDevCompileDependencies").get())
+}
+
 // The debug wire protocol (DebugPayload / DebugPacketCodec / DebugPacketKind) is
 // shared with the server, whose copy lives in multiforge-runtime. The client takes
 // its own copy, relocated to net.multiforge.client.wire, instead of depending on
@@ -52,6 +64,11 @@ sourceSets.main {
 }
 
 dependencies {
+
+    // 26.1 (moddev 2.0.140): the Minecraft/NeoForge classpath the
+    // neoForge{} block attaches reaches only main. The unit tests touch
+    // renderer classes (e.g. HeatmapRenderer statics) whose superinterface
+    // is net.minecraft's DebugRenderer, so the tests need the Minecraft
 
     // NOTE: SLF4J is transitively provided by moddev's neoForge{} block
     // (net.neoforged:minecraft-dependencies pins it strictly to 2.0.9);
