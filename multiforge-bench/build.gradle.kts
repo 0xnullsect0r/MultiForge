@@ -211,6 +211,14 @@ tasks.register<JavaExec>("swarm") {
     benchCommon("swarm-$players")
     mainClass.set("net.multiforge.bench.harness.SwarmBench")
     systemProperty("bench.players", players)
+    // mftest-channels rides along whenever a modpack is given: its channel dump
+    // is what lets the bots pass NeoForge negotiation against the pack (see
+    // NeoForgeNegotiation). Bare-server swarms skip it and stay vanilla clients.
+    val channelsMod = project(":multiforge-testmods:channels").tasks.named<Jar>("jar")
+    dependsOn(channelsMod)
+    doFirst {
+        systemProperty("bench.testmods", channelsMod.get().archiveFile.get().asFile.absolutePath)
+    }
     if (project.findProperty("outputFile") == null) {
         val server = (project.findProperty("server") as String?) ?: "multiforge"
         systemProperty("bench.outputFile", benchResultsDir.resolve("swarm-$players-$server.json").absolutePath)
