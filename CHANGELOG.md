@@ -1,5 +1,48 @@
 # CHANGELOG
 
+## mc26.1.2-v2.0.0-alpha.2 — Minecraft 26.1.2
+
+**Still alpha. Not for important worlds.** Use it only on a world you can lose.
+Loading a 1.21.1 world in 26.1.2 upgrades it permanently. Needs Java 25 and a
+pinned release (`MF_VERSION=mc26.1.2-v2.0.0-alpha.2`): `latest` stays on the
+1.21.1 line, and this prerelease is never offered to 1.21.1 servers.
+
+Install into a new, empty server directory:
+
+```
+curl -fsSL https://github.com/0xnullsect0r/MultiForge/releases/download/mc26.1.2-v2.0.0-alpha.2/multiforge-update.sh | MF_VERSION=mc26.1.2-v2.0.0-alpha.2 JAVA_HOME=/path/to/jdk-25 sh
+```
+
+### What changed since alpha.1
+
+- **The client debug mod is back.** `multiforge-client` now installs on a
+  26.1 client and ships in this release: the F3 overlay, region-border
+  renderer, MSPT heatmap, region pins and the violation panel, with the same
+  `multiforge:debug/v1` wire protocol and the same F6 toggle as on 1.21.1.
+  The in-world overlays draw through 26.1's gizmo renderer, so they look
+  slightly different (slimmer lines, engine-drawn labels) but show the same
+  data.
+- **The fork is now NeoForge 26.1.2.130** — the build All the Mods 11
+  0.16.0-beta ships. All 275 required GameTests pass on the new base.
+
+### What has been tested
+
+- **ATM 11 0.16.0-beta** (305 mods) boots on this build and holds 20 TPS for
+  ten minutes with thirty spread players' worth of loaded entities and no
+  MultiForge error beyond a handful of first-load listener notices. **No real
+  player has joined it**, so gameplay with this pack is untested.
+- All 275 required GameTests pass, with every region on a worker, in hybrid
+  and in strict mode.
+- A server installed from the locally built installer boots to `Done` without
+  a mod pack. The updater installs, updates from stock NeoForge 26.1.2.129,
+  rolls back and forward, and refuses to move a server between 1.21.1 and
+  26.x.
+
+### What has not been tested
+
+- Real players on any modpack, long runs, and worlds with real history.
+- Upgrading a world from 1.21.1. Do not do this with an alpha.
+
 ## mc26.1.2-v2.0.0-alpha.1 — Minecraft 26.1.2
 
 **Alpha. Not for important worlds.** Use it only on a world you can lose. Loading
