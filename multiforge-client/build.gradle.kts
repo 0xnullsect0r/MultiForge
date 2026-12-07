@@ -59,7 +59,7 @@ dependencies {
     // version-strictly conflict at compile time in v1.3.5.
 
     testImplementation("org.junit.jupiter:junit-jupiter:5.10.3")
-    testImplementation("org.assertj:assertj-core:3.26.3")
+    testImplementation("org.assertj:assertj-core:3.27.7")
 }
 
 // v1.3.11: neoforge.mods.toml carries `version = "${version}"` which
