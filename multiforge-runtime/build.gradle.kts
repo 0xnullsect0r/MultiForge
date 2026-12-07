@@ -45,7 +45,7 @@ dependencies {
     implementation("net.jodah:typetools:0.6.3")
 
     // JetBrains annotations for @ApiStatus.Internal etc.
-    compileOnly("org.jetbrains:annotations:24.1.0")
+    compileOnly("org.jetbrains:annotations:26.1.0")
 
     testImplementation("org.junit.jupiter:junit-jupiter:5.10.3")
     testImplementation("org.assertj:assertj-core:3.26.3")
