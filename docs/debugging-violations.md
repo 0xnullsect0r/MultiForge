@@ -94,7 +94,7 @@ into an exception:
 
 | How | Effect |
 |---|---|
-| `[mtserver] mode = "strict"` in `config/multiforge-server.toml`, `/multiforge config mode strict`, or `-Dmultiforge.mode=strict` | Ownership violations throw `OwnershipViolationException`; `region-tick.overrun` throws `RegionTickOverrunException` from the 10 s fatal bar; `region-tick.dispatch.overrun` throws `RegionDispatchOverrunException`. |
+| `[mtserver] mode = "strict"` in `config/multiforge-server.toml`, `/multiforge config mode strict`, or `-Dmultiforge.mode=strict` | Ownership violations throw `OwnershipViolationException`; `region-tick.overrun` throws `RegionTickOverrunException` from the 10 s fatal bar; `region-tick.dispatch.overrun` throws `RegionDispatchOverrunException` from the same bar, judged on the longest region tick of the level's batch (before v1.12.9 and v2.0.0-alpha.3 any region past the deadline threw there). |
 | `[violations] policy = "fail"` / `/multiforge config policy fail` | Ownership violations throw; overruns still only warn. |
 
 An exception on a region worker is rethrown on the server thread once the

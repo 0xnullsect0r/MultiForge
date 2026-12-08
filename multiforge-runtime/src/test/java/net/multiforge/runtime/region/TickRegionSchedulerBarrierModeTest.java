@@ -203,6 +203,8 @@ class TickRegionSchedulerBarrierModeTest {
                 return true;
             });
             assertThat(result.allCompleted()).isTrue();
+            // The 300ms wait is left out of the longest tick, as it is out of the deadline.
+            assertThat(result.longestTickNanos()).isLessThan(100_000_000L);
         }
     }
 
@@ -226,6 +228,35 @@ class TickRegionSchedulerBarrierModeTest {
             TickRegionScheduler.TickAllResult result = scheduler.driveTick(List.of(a), 1_000_000L, () -> false);
             assertThat(bodyFinished.get()).isTrue();
             assertThat(result.overrunRegions()).containsExactly(a.id());
+            assertThat(result.longestTickNanos()).isGreaterThanOrEqualTo(100_000_000L);
+        }
+    }
+
+    @Test
+    void longestTickIsTheSlowestRegionsOwnTime() {
+        ThreadedRegionizer regionizer = new ThreadedRegionizer(WORLD, 0);
+        RegionizedTaskQueue queue = RegionizedTaskQueue.of(regionizer);
+        try (TickRegionScheduler scheduler =
+                new TickRegionScheduler(2, r -> {}, queue, 32, TickRegionScheduler.Mode.BARRIER)) {
+            scheduler.setInlinePolicy(false, 0); // both on workers
+            regionizer.addListener(scheduler);
+            Region quick = regionizer.addChunk(new ChunkPos(0, 0));
+            Region slow = regionizer.addChunk(new ChunkPos(500, 500));
+            RegionId slowId = slow.id();
+            scheduler.setBody(r -> {
+                try {
+                    Thread.sleep(r.id().equals(slowId) ? 120 : 40);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+
+            TickRegionScheduler.TickAllResult result =
+                    scheduler.driveTick(List.of(quick, slow), 5_000_000_000L, () -> false);
+
+            assertThat(result.allCompleted()).isTrue();
+            assertThat(result.longestTickNanos()).isGreaterThanOrEqualTo(120_000_000L);
+            assertThat(result.longestTickNanos()).isLessThan(5_000_000_000L);
         }
     }
 
@@ -257,6 +288,9 @@ class TickRegionSchedulerBarrierModeTest {
                     scheduler.driveTick(List.of(slow, fast1, fast2), 100_000_000L, () -> false);
             assertThat(slowDone.get()).isTrue();
             assertThat(result.overrunRegions()).containsExactly(slow.id());
+            // The slow region's own 150ms, not the batch's whole span.
+            assertThat(result.longestTickNanos()).isGreaterThanOrEqualTo(150_000_000L);
+            assertThat(result.longestTickNanos()).isLessThan(5_000_000_000L);
         }
     }
 
