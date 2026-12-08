@@ -1,5 +1,23 @@
 # CHANGELOG
 
+## v1.12.8 - Mod listeners registered by Method now fire
+
+**Upgrade if you run modded packs on 1.21.1** (such as All the Mods 10). Any
+mod with an `@EventBusSubscriber` class mixing mod-bus and game-bus listeners
+was silently losing its game-bus handlers on MultiForge.
+
+- **Fixed: listeners passed to `IEventBus.register(Method)` were silently
+  dropped.** When a mod's `@EventBusSubscriber` class contains both mod-bus
+  events (like `RegisterCapabilitiesEvent`) and game-bus events (like
+  `CollectValidUpgradesEvent` or `BeeReleaseEvent`), FML registers each static
+  `@SubscribeEvent` method individually by passing its `java.lang.reflect.Method`
+  to `NeoForge.EVENT_BUS.register`. `DispatchingEventBus` did not handle
+  `Method` targets, so it scanned `java.lang.reflect.Method` for annotations,
+  found none, and dropped every game-bus listener in that class. In All the Mods
+  10 this broke Productive Trees' `EventHandler` (Pollen Sieve upgrades could
+  not be inserted into Advanced Beehives, and bee-release pollination did not
+  run). Backported from the 26.1 port (`c01e1077`).
+
 ## v1.12.7 — strict mode no longer dies on heavy-but-legal ticks
 
 **Upgrade if you run `mode = "strict"`** — this release fixes a server
