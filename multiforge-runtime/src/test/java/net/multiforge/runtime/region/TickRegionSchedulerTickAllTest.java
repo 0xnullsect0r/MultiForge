@@ -169,6 +169,8 @@ class TickRegionSchedulerTickAllTest {
             assertThat(result.regionCount()).isEqualTo(1);
             assertThat(result.allCompleted()).isFalse();
             assertThat(result.overrunRegions()).containsExactly(region.id());
+            // Observing measures nothing: the tick is at least the deadline long.
+            assertThat(result.longestTickNanos()).isEqualTo(20_000_000L);
 
             // Release the body so the worker can clean up before scheduler.close().
             releaseBody.countDown();
@@ -190,7 +192,7 @@ class TickRegionSchedulerTickAllTest {
     void tickAllResultIsImmutable() {
         java.util.ArrayList<RegionId> mutable = new java.util.ArrayList<>();
         mutable.add(new RegionId(1L));
-        TickRegionScheduler.TickAllResult result = new TickRegionScheduler.TickAllResult(2, mutable);
+        TickRegionScheduler.TickAllResult result = new TickRegionScheduler.TickAllResult(2, mutable, 0L);
         // Mutating the original list must not affect the result's snapshot.
         mutable.clear();
         assertThat(result.overrunRegions()).hasSize(1);

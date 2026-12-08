@@ -101,10 +101,12 @@ public final class RegionizedTickCoordinator {
      * call in {@code MinecraftServer.tickChildren} — see the class javadoc
      * for the barrier model.
      *
-     * <p>In {@link RegionTickWatchdog.Mode#STRICT STRICT} mode a region
-     * overrunning the dispatch deadline throws {@link
-     * RegionDispatchOverrunException} after the barrier completed;
-     * otherwise it is a probe bump plus a rate-limited warning.
+     * <p>A region overrunning the dispatch deadline is a probe bump plus a
+     * rate-limited warning. In {@link RegionTickWatchdog.Mode#STRICT STRICT}
+     * mode it throws {@link RegionDispatchOverrunException} after the barrier
+     * completed, but only from the strict fatal bar, as {@link
+     * RegionTickWatchdog#exitTick} does for each region: legal heavy work
+     * must not kill a real strict-mode server.
      *
      * @param level    the level being ticked
      * @param haveTime Vanilla's "time left in this tick" supplier, passed
@@ -227,8 +229,12 @@ public final class RegionizedTickCoordinator {
                 + result.overrunRegions().size() + "/" + result.regionCount()
                 + " regions did not complete within "
                 + (DISPATCH_DEADLINE_NANOS / 1_000_000L) + "ms — first overrun: "
-                + result.overrunRegions().get(0);
-        if (RegionTickWatchdog.mode() == RegionTickWatchdog.Mode.STRICT) {
+                + result.overrunRegions().get(0)
+                + " — longest region tick " + (result.longestTickNanos() / 1_000_000L) + "ms";
+        // The watchdog's own bar, asked of the barrier's measure. Until v1.12.9 any
+        // overrun threw here in strict mode: one 598ms chunk-generation tick stopped
+        // the nightly's x8StrictSwarm (run 48152703421) that the bar was meant to spare.
+        if (RegionTickWatchdog.isStrictFatal(result.longestTickNanos())) {
             throw new RegionDispatchOverrunException(world, result);
         }
         ViolationLogger.warn("region-tick.dispatch.overrun", msg);
@@ -336,12 +342,12 @@ public final class RegionizedTickCoordinator {
 
     /**
      * Thrown by {@link #dispatchLevelTick} only when
-     * {@link RegionTickWatchdog.Mode#STRICT} is active and one or more
-     * regions overran the barrier deadline. In the default
-     * {@link RegionTickWatchdog.Mode#WARN warn} mode, the coordinator
-     * logs + bumps the probe and continues — this class is never
-     * instantiated in production runs. Mirrors
-     * {@link RegionTickWatchdog.RegionTickOverrunException}'s shape so
+     * {@link RegionTickWatchdog.Mode#STRICT} is active and the longest region
+     * tick of the level's batch reached the strict fatal bar (see {@link
+     * RegionTickWatchdog#isStrictFatal}). A region merely past the dispatch
+     * deadline warns, as in the default {@link RegionTickWatchdog.Mode#WARN
+     * warn} mode; this class is never instantiated outside strict mode.
+     * Mirrors {@link RegionTickWatchdog.RegionTickOverrunException}'s shape so
      * strict-mode assertion code can treat the two symmetrically.
      */
     public static final class RegionDispatchOverrunException extends RuntimeException {
@@ -354,7 +360,8 @@ public final class RegionizedTickCoordinator {
         RegionDispatchOverrunException(WorldRef world, TickRegionScheduler.TickAllResult result) {
             super("Level " + world.dimensionId() + " tick dispatch: "
                     + result.overrunRegions().size() + "/" + result.regionCount()
-                    + " regions did not complete within the dispatch deadline");
+                    + " regions did not complete within the dispatch deadline; the longest region tick ("
+                    + (result.longestTickNanos() / 1_000_000L) + "ms) reached the strict fatal bar");
             this.worldId = world.dimensionId();
             this.regionCount = result.regionCount();
             this.overrunCount = result.overrunRegions().size();

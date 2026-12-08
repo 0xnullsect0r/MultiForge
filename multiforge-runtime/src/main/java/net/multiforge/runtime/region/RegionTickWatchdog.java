@@ -225,6 +225,18 @@ public final class RegionTickWatchdog {
     }
 
     /**
+     * Whether a region tick of {@code tickNanos} (designed waits left out) is fatal
+     * in the current mode: {@link Mode#STRICT} only, and only from the strict fatal
+     * bar. {@link #exitTick} asks this of each region's own tick and the fork's tick
+     * barrier asks it of the longest tick of a level's batch
+     * ({@code RegionizedTickCoordinator.checkOverrun}), so a tick one of them lets
+     * pass cannot stop the server at the other.
+     */
+    public static boolean isStrictFatal(long tickNanos) {
+        return mode == Mode.STRICT && tickNanos >= strictFatalMs * 1_000_000L;
+    }
+
+    /**
      * Select the watchdog mode (the server applies its configured {@code
      * mode = "strict"} through this). {@code -Dmultiforge.regiontick.strict}
      * sets the initial value.
@@ -409,7 +421,7 @@ public final class RegionTickWatchdog {
                         + waitedNs / 1_000_000L + "ms of designed waits not counted) — "
                         + "likely a blocking wait, or more work than one region should carry");
 
-        if (mode == Mode.STRICT && elapsedMs >= strictFatalMs) {
+        if (isStrictFatal(elapsedNs)) {
             throw new RegionTickOverrunException(region, elapsedMs, strictFatalMs);
         }
     }
