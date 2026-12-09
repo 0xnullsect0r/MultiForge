@@ -242,7 +242,9 @@ public final class OwnershipEnforcer {
 
         OwnerToken tok = OwnerToken.current();
         Domain domain = tok.domain();
-        if (domain == Domain.REGION || domain == Domain.GLOBAL) return true;
+        // GLOBAL alone is not enough: Vanilla's worldgen, light and IO tasks carry it on
+        // background threads, which must not be treated as ticking the world.
+        if (domain == Domain.REGION) return true;
 
         Thread expected = tickThread;
         Thread current = Thread.currentThread();
@@ -270,6 +272,20 @@ public final class OwnershipEnforcer {
         Objects.requireNonNull(site, "site");
         Objects.requireNonNull(mutation, "mutation");
         rerouteTarget.reroute(mutation);
+    }
+
+    /**
+     * Is the caller a region worker reading a chunk its region does not own, while that
+     * chunk's level is ticking regions? A pure question: it counts and logs nothing.
+     */
+    public static boolean isForeignRead(WorldRef world, int chunkX, int chunkZ) {
+        if (mode == Mode.OFF) return false;
+        OwnerToken tok = OwnerToken.current();
+        if (tok.domain() != Domain.REGION || soleWriter()) return false;
+        PositionRouter router = positionRouter;
+        if (router == null || world == null || tok.regionId() == router.globalRegionId()) return false;
+        if (!router.regionsTicking(world)) return false;
+        return router.ownerOf(world, chunkX, chunkZ) != tok.regionId();
     }
 
     /** Bind the host's ownership lookups (see {@link PositionRouter}). */

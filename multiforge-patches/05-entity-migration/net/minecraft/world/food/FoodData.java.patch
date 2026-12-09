@@ -1,0 +1,55 @@
+--- a/net/minecraft/world/food/FoodData.java
++++ b/net/minecraft/world/food/FoodData.java
+@@ -12,6 +12,13 @@ public class FoodData {
+     private float exhaustionLevel;
+     private int tickTimer;
+     private int lastFoodLevel = 20;
++    /** MultiForge (docs/design/shared-state-audit.md): whose food this is, to route a change from another region. */
++    @javax.annotation.Nullable
++    private net.minecraft.world.entity.player.Player mfOwner;
++
++    public void mfBindOwner(net.minecraft.world.entity.player.Player owner) {
++        this.mfOwner = owner;
++    }
+ 
+     public FoodData() {
+         this.saturationLevel = 5.0F;
+@@ -23,10 +30,12 @@ public class FoodData {
+     }
+ 
+     public void eat(int p_38708_, float p_38709_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.deferEat(this, this.mfOwner, p_38708_, p_38709_)) return; // MultiForge: entity in another region
+         this.add(p_38708_, FoodConstants.saturationByModifier(p_38708_, p_38709_));
+     }
+ 
+     public void eat(FoodProperties p_347533_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.deferEat(this, this.mfOwner, p_347533_)) return; // MultiForge: entity in another region
+         this.add(p_347533_.nutrition(), p_347533_.saturation());
+     }
+ 
+@@ -101,6 +110,7 @@ public class FoodData {
+     }
+ 
+     public void addExhaustion(float p_38704_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.deferAddExhaustion(this, this.mfOwner, p_38704_)) return; // MultiForge: entity in another region
+         this.exhaustionLevel = Math.min(this.exhaustionLevel + p_38704_, 40.0F);
+     }
+ 
+@@ -113,14 +123,17 @@ public class FoodData {
+     }
+ 
+     public void setFoodLevel(int p_38706_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.deferSetFoodLevel(this, this.mfOwner, p_38706_)) return; // MultiForge: entity in another region
+         this.foodLevel = p_38706_;
+     }
+ 
+     public void setSaturation(float p_38718_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.deferSetSaturation(this, this.mfOwner, p_38718_)) return; // MultiForge: entity in another region
+         this.saturationLevel = p_38718_;
+     }
+ 
+     public void setExhaustion(float p_150379_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.deferSetExhaustion(this, this.mfOwner, p_150379_)) return; // MultiForge: entity in another region
+         this.exhaustionLevel = p_150379_;
+     }
+ }

@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/monster/Ghast.java
++++ b/net/minecraft/world/entity/monster/Ghast.java
+@@ -79,6 +79,7 @@ public class Ghast extends FlyingMob implements Enemy {
+ 
+     @Override
+     public boolean hurt(DamageSource p_32730_, float p_32731_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_32730_, p_32731_); // MultiForge: entity in another region
+         if (isReflectedFireball(p_32730_)) {
+             super.hurt(p_32730_, 1000.0F);
+             return true;

@@ -1,6 +1,11 @@
 --- a/net/minecraft/world/level/block/Block.java
 +++ b/net/minecraft/world/level/block/Block.java
-@@ -338,8 +338,9 @@ public class Block extends BlockBehaviour implements ItemLike, net.neoforged.neo
+@@ -334,12 +334,13 @@ public class Block extends BlockBehaviour implements ItemLike, net.neoforged.neo
+     }
+ 
+     private static void popResource(Level p_152441_, Supplier<ItemEntity> p_152442_, ItemStack p_152443_) {
+-        if (!p_152441_.isClientSide && !p_152443_.isEmpty() && p_152441_.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS) && !p_152441_.restoringBlockSnapshots) {
++        if (!p_152441_.isClientSide && !p_152443_.isEmpty() && p_152441_.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS) && !p_152441_.mfRestoringBlocks()) {
              ItemEntity itementity = p_152442_.get();
              itementity.setDefaultPickUpDelay();
              // Neo: Add drops to the captured list if capturing is enabled.
@@ -12,6 +17,15 @@
              }
              else {
                  p_152441_.addFreshEntity(itementity);
+@@ -348,7 +349,7 @@ public class Block extends BlockBehaviour implements ItemLike, net.neoforged.neo
+     }
+ 
+     public void popExperience(ServerLevel p_49806_, BlockPos p_49807_, int p_49808_) {
+-        if (p_49806_.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS) && !p_49806_.restoringBlockSnapshots) {
++        if (p_49806_.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS) && !p_49806_.mfRestoringBlocks()) {
+             ExperienceOrb.award(p_49806_, Vec3.atCenterOf(p_49807_), p_49808_);
+         }
+     }
 @@ -507,27 +508,25 @@ public class Block extends BlockBehaviour implements ItemLike, net.neoforged.neo
       * Neo: Short-lived holder of dropped item entities. Used mainly for Neo hooks and event logic.
       * <p>

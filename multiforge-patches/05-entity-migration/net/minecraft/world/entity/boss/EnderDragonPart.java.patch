@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/boss/EnderDragonPart.java
++++ b/net/minecraft/world/entity/boss/EnderDragonPart.java
+@@ -51,6 +51,7 @@ public class EnderDragonPart extends net.neoforged.neoforge.entity.PartEntity<En
+ 
+     @Override
+     public boolean hurt(DamageSource p_31020_, float p_31021_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_31020_, p_31021_); // MultiForge: entity in another region
+         return this.isInvulnerableTo(p_31020_) ? false : this.parentMob.hurt(this, p_31020_, p_31021_);
+     }
+ 

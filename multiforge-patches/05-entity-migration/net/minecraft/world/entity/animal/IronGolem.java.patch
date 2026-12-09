@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/animal/IronGolem.java
++++ b/net/minecraft/world/entity/animal/IronGolem.java
+@@ -206,6 +206,7 @@ public class IronGolem extends AbstractGolem implements NeutralMob {
+ 
+     @Override
+     public boolean hurt(DamageSource p_28848_, float p_28849_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_28848_, p_28849_); // MultiForge: entity in another region
+         Crackiness.Level crackiness$level = this.getCrackiness();
+         boolean flag = super.hurt(p_28848_, p_28849_);
+         if (flag && this.getCrackiness() != crackiness$level) {

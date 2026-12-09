@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/animal/Panda.java
++++ b/net/minecraft/world/entity/animal/Panda.java
+@@ -560,6 +560,7 @@ public class Panda extends Animal {
+ 
+     @Override
+     public boolean hurt(DamageSource p_29097_, float p_29098_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_29097_, p_29098_); // MultiForge: entity in another region
+         if (!this.level().isClientSide) {
+             this.sit(false);
+         }

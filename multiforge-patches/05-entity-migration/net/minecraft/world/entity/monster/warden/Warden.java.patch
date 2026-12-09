@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/monster/warden/Warden.java
++++ b/net/minecraft/world/entity/monster/warden/Warden.java
+@@ -512,6 +512,7 @@ public class Warden extends Monster implements VibrationSystem {
+ 
+     @Override
+     public boolean hurt(DamageSource p_219381_, float p_219382_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_219381_, p_219382_); // MultiForge: entity in another region
+         boolean flag = super.hurt(p_219381_, p_219382_);
+         if (!this.level().isClientSide && !this.isNoAi() && !this.isDiggingOrEmerging()) {
+             Entity entity = p_219381_.getEntity();

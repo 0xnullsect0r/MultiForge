@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/monster/piglin/Piglin.java
++++ b/net/minecraft/world/entity/monster/piglin/Piglin.java
+@@ -363,6 +363,7 @@ public class Piglin extends AbstractPiglin implements CrossbowAttackMob, Invento
+ 
+     @Override
+     public boolean hurt(DamageSource p_34694_, float p_34695_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_34694_, p_34695_); // MultiForge: entity in another region
+         boolean flag = super.hurt(p_34694_, p_34695_);
+         if (this.level().isClientSide) {
+             return false;

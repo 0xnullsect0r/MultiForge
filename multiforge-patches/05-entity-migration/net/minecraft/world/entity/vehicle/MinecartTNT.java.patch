@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/vehicle/MinecartTNT.java
++++ b/net/minecraft/world/entity/vehicle/MinecartTNT.java
+@@ -62,6 +62,7 @@ public class MinecartTNT extends AbstractMinecart {
+ 
+     @Override
+     public boolean hurt(DamageSource p_38666_, float p_38667_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_38666_, p_38667_); // MultiForge: entity in another region
+         if (p_38666_.getDirectEntity() instanceof AbstractArrow abstractarrow && abstractarrow.isOnFire()) {
+             DamageSource damagesource = this.damageSources().explosion(this, p_38666_.getEntity());
+             this.explode(damagesource, abstractarrow.getDeltaMovement().lengthSqr());

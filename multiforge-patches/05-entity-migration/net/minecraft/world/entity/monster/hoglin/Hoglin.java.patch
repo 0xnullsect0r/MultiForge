@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/monster/hoglin/Hoglin.java
++++ b/net/minecraft/world/entity/monster/hoglin/Hoglin.java
+@@ -126,6 +126,7 @@ public class Hoglin extends Animal implements Enemy, HoglinBase {
+ 
+     @Override
+     public boolean hurt(DamageSource p_34503_, float p_34504_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_34503_, p_34504_); // MultiForge: entity in another region
+         boolean flag = super.hurt(p_34503_, p_34504_);
+         if (this.level().isClientSide) {
+             return false;

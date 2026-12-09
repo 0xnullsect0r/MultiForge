@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/animal/Wolf.java
++++ b/net/minecraft/world/entity/animal/Wolf.java
+@@ -349,6 +349,7 @@ public class Wolf extends TamableAnimal implements NeutralMob, VariantHolder<Hol
+ 
+     @Override
+     public boolean hurt(DamageSource p_30386_, float p_30387_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_30386_, p_30387_); // MultiForge: entity in another region
+         if (this.isInvulnerableTo(p_30386_)) {
+             return false;
+         } else {

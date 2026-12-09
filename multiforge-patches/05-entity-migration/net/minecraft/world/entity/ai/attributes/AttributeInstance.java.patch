@@ -1,0 +1,159 @@
+--- a/net/minecraft/world/entity/ai/attributes/AttributeInstance.java
++++ b/net/minecraft/world/entity/ai/attributes/AttributeInstance.java
+@@ -26,9 +26,11 @@ public class AttributeInstance {
+     );
+     private final Map<ResourceLocation, AttributeModifier> modifierById = new Object2ObjectArrayMap<>();
+     private final Map<ResourceLocation, AttributeModifier> permanentModifiers = new Object2ObjectArrayMap<>();
++    // MultiForge (docs/design/shared-state-audit.md): a block entity may change the attributes of a
++    // player another region is ticking. Every access holds this instance's monitor, a leaf lock.
+     private double baseValue;
+-    private boolean dirty = true;
+-    private double cachedValue;
++    private volatile boolean dirty = true;
++    private volatile double cachedValue;
+     private final Consumer<AttributeInstance> onDirty;
+ 
+     public AttributeInstance(Holder<Attribute> p_316357_, Consumer<AttributeInstance> p_22098_) {
+@@ -41,11 +43,11 @@ public class AttributeInstance {
+         return this.attribute;
+     }
+ 
+-    public double getBaseValue() {
++    public synchronized double getBaseValue() {
+         return this.baseValue;
+     }
+ 
+-    public void setBaseValue(double p_22101_) {
++    public synchronized void setBaseValue(double p_22101_) {
+         if (p_22101_ != this.baseValue) {
+             this.baseValue = p_22101_;
+             this.setDirty();
+@@ -53,24 +55,24 @@ public class AttributeInstance {
+     }
+ 
+     @VisibleForTesting
+-    Map<ResourceLocation, AttributeModifier> getModifiers(AttributeModifier.Operation p_22105_) {
++    synchronized Map<ResourceLocation, AttributeModifier> getModifiers(AttributeModifier.Operation p_22105_) {
+         return this.modifiersByOperation.computeIfAbsent(p_22105_, p_332604_ -> new Object2ObjectOpenHashMap<>());
+     }
+ 
+-    public Set<AttributeModifier> getModifiers() {
++    public synchronized Set<AttributeModifier> getModifiers() {
+         return ImmutableSet.copyOf(this.modifierById.values());
+     }
+ 
+     @Nullable
+-    public AttributeModifier getModifier(ResourceLocation p_351007_) {
++    public synchronized AttributeModifier getModifier(ResourceLocation p_351007_) {
+         return this.modifierById.get(p_351007_);
+     }
+ 
+-    public boolean hasModifier(ResourceLocation p_350421_) {
++    public synchronized boolean hasModifier(ResourceLocation p_350421_) {
+         return this.modifierById.get(p_350421_) != null;
+     }
+ 
+-    private void addModifier(AttributeModifier p_22134_) {
++    private synchronized void addModifier(AttributeModifier p_22134_) {
+         AttributeModifier attributemodifier = this.modifierById.putIfAbsent(p_22134_.id(), p_22134_);
+         if (attributemodifier != null) {
+             throw new IllegalArgumentException("Modifier is already applied on this attribute!");
+@@ -80,7 +82,7 @@ public class AttributeInstance {
+         }
+     }
+ 
+-    public void addOrUpdateTransientModifier(AttributeModifier p_316482_) {
++    public synchronized void addOrUpdateTransientModifier(AttributeModifier p_316482_) {
+         AttributeModifier attributemodifier = this.modifierById.put(p_316482_.id(), p_316482_);
+         if (p_316482_ != attributemodifier) {
+             this.getModifiers(p_316482_.operation()).put(p_316482_.id(), p_316482_);
+@@ -92,13 +94,13 @@ public class AttributeInstance {
+         this.addModifier(p_22119_);
+     }
+ 
+-    public void addOrReplacePermanentModifier(AttributeModifier p_353041_) {
++    public synchronized void addOrReplacePermanentModifier(AttributeModifier p_353041_) {
+         this.removeModifier(p_353041_.id());
+         this.addModifier(p_353041_);
+         this.permanentModifiers.put(p_353041_.id(), p_353041_);
+     }
+ 
+-    public void addPermanentModifier(AttributeModifier p_22126_) {
++    public synchronized void addPermanentModifier(AttributeModifier p_22126_) {
+         this.addModifier(p_22126_);
+         this.permanentModifiers.put(p_22126_.id(), p_22126_);
+     }
+@@ -112,7 +114,7 @@ public class AttributeInstance {
+         this.removeModifier(p_22131_.id());
+     }
+ 
+-    public boolean removeModifier(ResourceLocation p_350300_) {
++    public synchronized boolean removeModifier(ResourceLocation p_350300_) {
+         AttributeModifier attributemodifier = this.modifierById.remove(p_350300_);
+         if (attributemodifier == null) {
+             return false;
+@@ -124,19 +126,26 @@ public class AttributeInstance {
+         }
+     }
+ 
+-    public void removeModifiers() {
++    public synchronized void removeModifiers() {
+         for (AttributeModifier attributemodifier : this.getModifiers()) {
+             this.removeModifier(attributemodifier);
+         }
+     }
+ 
+     public double getValue() {
+-        if (this.dirty) {
+-            this.cachedValue = this.calculateValue();
+-            this.dirty = false;
++        // Hot path: no lock while the cached value is current.
++        if (!this.dirty) {
++            return this.cachedValue;
+         }
+ 
+-        return this.cachedValue;
++        synchronized (this) {
++            if (this.dirty) {
++                this.cachedValue = this.calculateValue();
++                this.dirty = false;
++            }
++
++            return this.cachedValue;
++        }
+     }
+ 
+     private double calculateValue() {
+@@ -164,6 +173,10 @@ public class AttributeInstance {
+     }
+ 
+     public void replaceFrom(AttributeInstance p_22103_) {
++        // Both monitors, in one global order, so two opposite copies cannot deadlock.
++        boolean mf$thisFirst = System.identityHashCode(this) <= System.identityHashCode(p_22103_);
++        synchronized (mf$thisFirst ? this : p_22103_) {
++            synchronized (mf$thisFirst ? p_22103_ : this) {
+         this.baseValue = p_22103_.baseValue;
+         this.modifierById.clear();
+         this.modifierById.putAll(p_22103_.modifierById);
+@@ -173,9 +186,11 @@ public class AttributeInstance {
+         p_22103_.modifiersByOperation
+             .forEach((p_332605_, p_332606_) -> this.getModifiers(p_332605_).putAll((Map<? extends ResourceLocation, ? extends AttributeModifier>)p_332606_));
+         this.setDirty();
++            }
++        }
+     }
+ 
+-    public CompoundTag save() {
++    public synchronized CompoundTag save() {
+         CompoundTag compoundtag = new CompoundTag();
+         ResourceKey<Attribute> resourcekey = this.attribute
+             .unwrapKey()
+@@ -195,7 +210,7 @@ public class AttributeInstance {
+         return compoundtag;
+     }
+ 
+-    public void load(CompoundTag p_22114_) {
++    public synchronized void load(CompoundTag p_22114_) {
+         this.baseValue = p_22114_.getDouble("base");
+         if (p_22114_.contains("modifiers", 9)) {
+             ListTag listtag = p_22114_.getList("modifiers", 10);

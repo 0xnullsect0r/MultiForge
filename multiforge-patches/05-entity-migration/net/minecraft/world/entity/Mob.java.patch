@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/Mob.java
++++ b/net/minecraft/world/entity/Mob.java
+@@ -939,6 +939,7 @@ public abstract class Mob extends LivingEntity implements EquipmentUser, Leashab
+ 
+     @Override
+     public void setItemSlot(EquipmentSlot p_21416_, ItemStack p_21417_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.deferSetItemSlot(this, p_21416_, p_21417_)) return; // MultiForge: entity in another region
+         this.verifyEquippedItem(p_21417_);
+         switch (p_21416_.getType()) {
+             case HAND:

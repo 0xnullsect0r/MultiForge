@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/projectile/windcharge/AbstractWindCharge.java
++++ b/net/minecraft/world/entity/projectile/windcharge/AbstractWindCharge.java
+@@ -163,6 +163,7 @@ public abstract class AbstractWindCharge extends AbstractHurtingProjectile imple
+ 
+     @Override
+     public boolean hurt(DamageSource p_352147_, float p_352222_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_352147_, p_352222_); // MultiForge: entity in another region
+         return false;
+     }
+ }

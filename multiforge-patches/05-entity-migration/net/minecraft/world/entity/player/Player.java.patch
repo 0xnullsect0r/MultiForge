@@ -1,0 +1,34 @@
+--- a/net/minecraft/world/entity/player/Player.java
++++ b/net/minecraft/world/entity/player/Player.java
+@@ -201,6 +201,7 @@ public abstract class Player extends LivingEntity implements net.neoforged.neofo
+ 
+     public Player(Level p_250508_, BlockPos p_250289_, float p_251702_, GameProfile p_252153_) {
+         super(EntityType.PLAYER, p_250508_);
++        this.foodData.mfBindOwner(this); // MultiForge: routes food changes from another region
+         this.setUUID(p_252153_.getId());
+         this.gameProfile = p_252153_;
+         this.inventoryMenu = new InventoryMenu(this.inventory, !p_250508_.isClientSide, this);
+@@ -887,6 +888,7 @@ public abstract class Player extends LivingEntity implements net.neoforged.neofo
+ 
+     @Override
+     public boolean hurt(DamageSource p_36154_, float p_36155_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_36154_, p_36155_); // MultiForge: entity in another region
+         if (this.isInvulnerableTo(p_36154_)) {
+             return false;
+         } else if (this.abilities.invulnerable && !p_36154_.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+@@ -1734,6 +1736,7 @@ public abstract class Player extends LivingEntity implements net.neoforged.neofo
+     }
+ 
+     public void causeFoodExhaustion(float p_36400_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.deferExhaustion(this, p_36400_)) return; // MultiForge: entity in another region
+         if (!this.abilities.invulnerable) {
+             if (!this.level().isClientSide) {
+                 this.foodData.addExhaustion(p_36400_);
+@@ -1826,6 +1829,7 @@ public abstract class Player extends LivingEntity implements net.neoforged.neofo
+ 
+     @Override
+     public void setItemSlot(EquipmentSlot p_36161_, ItemStack p_36162_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.deferSetItemSlot(this, p_36161_, p_36162_)) return; // MultiForge: entity in another region
+         this.verifyEquippedItem(p_36162_);
+         if (p_36161_ == EquipmentSlot.MAINHAND) {
+             this.onEquipItem(p_36161_, this.inventory.items.set(this.inventory.selected, p_36162_), p_36162_);

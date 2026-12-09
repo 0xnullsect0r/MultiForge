@@ -32,6 +32,27 @@
          }
  
          if (this.isOutsideBuildHeight(p_46605_)) {
+@@ -242,9 +247,9 @@ public abstract class Level extends net.neoforged.neoforge.attachment.Attachment
+ 
+             p_46605_ = p_46605_.immutable(); // Forge - prevent mutable BlockPos leaks
+             net.neoforged.neoforge.common.util.BlockSnapshot blockSnapshot = null;
+-            if (this.captureBlockSnapshots && !this.isClientSide) {
++            if (this.mfCapturingBlocks() && !this.isClientSide) {
+                  blockSnapshot = net.neoforged.neoforge.common.util.BlockSnapshot.create(this.dimension, this, p_46605_, p_46607_);
+-                 this.capturedBlockSnapshots.add(blockSnapshot);
++                 this.mfCapturedBlocks().add(blockSnapshot);
+             }
+ 
+             BlockState old = getBlockState(p_46605_);
+@@ -253,7 +258,7 @@ public abstract class Level extends net.neoforged.neoforge.attachment.Attachment
+ 
+             BlockState blockstate = levelchunk.setBlockState(p_46605_, p_46606_, (p_46607_ & 64) != 0);
+             if (blockstate == null) {
+-                if (blockSnapshot != null) this.capturedBlockSnapshots.remove(blockSnapshot);
++                if (blockSnapshot != null) this.mfCapturedBlocks().remove(blockSnapshot);
+                 return false;
+             } else {
+                 BlockState blockstate1 = this.getBlockState(p_46605_);
 @@ -538,34 +543,136 @@ public abstract class Level extends net.neoforged.neoforge.attachment.Attachment
      }
  
@@ -242,7 +263,78 @@
      public Supplier<ProfilerFiller> getProfilerSupplier() {
          return this.profiler;
      }
-@@ -1283,4 +1417,22 @@ public abstract class Level extends net.neoforged.neoforge.attachment.Attachment
+@@ -1215,9 +1349,69 @@ public abstract class Level extends net.neoforged.neoforge.attachment.Attachment
+ 
+     protected abstract LevelEntityGetter<Entity> getEntities();
+ 
++    /** MultiForge (docs/design/shared-state-audit.md): a placement's block capture, one per region worker. */
++    private final ThreadLocal<Level.MfBlockCapture> mfBlockCapture = new ThreadLocal<>();
++
++    @javax.annotation.Nullable
++    private Level.MfBlockCapture mfWorkerCapture() {
++        if (!(Thread.currentThread() instanceof net.multiforge.runtime.region.RegionWorkerThread)) return null;
++        Level.MfBlockCapture capture = this.mfBlockCapture.get();
++        if (capture == null) {
++            capture = new Level.MfBlockCapture();
++            this.mfBlockCapture.set(capture);
++        }
++        return capture;
++    }
++
++    public boolean mfCapturingBlocks() {
++        Level.MfBlockCapture capture = this.mfWorkerCapture();
++        return capture != null ? capture.capturing : this.captureBlockSnapshots;
++    }
++
++    public void mfSetCapturingBlocks(boolean capturing) {
++        Level.MfBlockCapture capture = this.mfWorkerCapture();
++        if (capture != null) capture.capturing = capturing;
++        else this.captureBlockSnapshots = capturing;
++    }
++
++    public boolean mfRestoringBlocks() {
++        Level.MfBlockCapture capture = this.mfWorkerCapture();
++        return capture != null ? capture.restoring : this.restoringBlockSnapshots;
++    }
++
++    public void mfSetRestoringBlocks(boolean restoring) {
++        Level.MfBlockCapture capture = this.mfWorkerCapture();
++        if (capture != null) capture.restoring = restoring;
++        else this.restoringBlockSnapshots = restoring;
++    }
++
++    public java.util.ArrayList<net.neoforged.neoforge.common.util.BlockSnapshot> mfCapturedBlocks() {
++        Level.MfBlockCapture capture = this.mfWorkerCapture();
++        return capture != null ? capture.captured : this.capturedBlockSnapshots;
++    }
++
++    private static final class MfAtomics {
++        static final java.lang.invoke.VarHandle SUB_TICK_COUNT;
++
++        static {
++            try {
++                SUB_TICK_COUNT = java.lang.invoke.MethodHandles.lookup().findVarHandle(Level.class, "subTickCount", long.class);
++            } catch (ReflectiveOperationException e) {
++                throw new ExceptionInInitializerError(e);
++            }
++        }
++    }
++
++    private static final class MfBlockCapture {
++        boolean capturing;
++        boolean restoring;
++        final java.util.ArrayList<net.neoforged.neoforge.common.util.BlockSnapshot> captured = new java.util.ArrayList<>();
++    }
++
+     @Override
+     public long nextSubTickCount() {
+-        return this.subTickCount++;
++        // MultiForge (docs/design/shared-state-audit.md): regions schedule ticks concurrently, and each needs a unique order.
++        return (long)Level.MfAtomics.SUB_TICK_COUNT.getAndAdd(this, 1L);
+     }
+ 
+     @Override
+@@ -1283,4 +1477,22 @@ public abstract class Level extends net.neoforged.neoforge.attachment.Attachment
          setDayTimeFraction(dayTimeStep - result);
          return result;
      }
