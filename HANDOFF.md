@@ -35,13 +35,13 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
 - **#111** (ATM11 egg) rebased onto `port/26.1.2` (4 commits) and retargeted there. Green, open.
 - **#125** (`fix/backport-cross-region`) rebased onto develop; the v1.13.0 bump was dropped, and
   so was its parity-gate commit (already on develop as 601f8fae). Patch conflicts were hunk
-  headers in `Level.java.patch` only. CI green; branch nightly dispatched for the parity gate.
+  headers in `Level.java.patch` only. CI and a branch nightly (parity gate, scenarios, strict swarm) green; merged into develop.
 
 ## Open work (in rough priority)
 1. **In-game check** that the Pollen Sieve now goes into an Advanced Beehive on live ATM10
    (needs a player; Ari). Live server update to v1.12.9 when Ari wants it.
-2. **#125**: merge into develop once its branch nightly is green, then release as v1.13.0
-   (it changes Vanilla patches: minor bump).
+2. **Release v1.13.0** with #125 (merged into develop; it changes Vanilla patches, so a minor
+   bump). Dispatch the nightly on develop first (RELEASING.md).
 3. **#111**: merge into `port/26.1.2`; cut `mc26.1.2-v2.0.0-alpha.3` with #124 + #111.
 4. Next candidates noted by ZCode, not started: Phase 1 group-by-group patch port onto the 26.1
    tree; fork drift 21.1.251 → 21.1.268 on the 1.21.1 line; Dependabot PRs #112–#116 and #73
