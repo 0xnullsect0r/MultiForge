@@ -65,16 +65,27 @@ public final class RegionTickWatchdog {
     public enum Mode {
         /** Rate-limited log warning + probe bump. Never throws. */
         WARN,
-        /** Same as WARN plus throws {@link RegionTickOverrunException} at exitTick. */
+        /**
+         * Same as WARN plus throws {@link RegionTickOverrunException} at exitTick —
+         * but only from the {@link #DEFAULT_STRICT_FATAL_MS} fatal bar, far above the
+         * warn threshold: legal heavy work (a chunk-load burst while players spread
+         * out, say) must not kill a real strict-mode server, and the nightly
+         * x8StrictSwarm placement phase (run 46542046596) did exactly that at 620ms.
+         * The throw remains a regression gate for pathological ticks.
+         */
         STRICT,
     }
 
     private static final String STRICT_PROP = "multiforge.regiontick.strict";
     private static final String WARN_MS_PROP = "multiforge.watchdog.warn-ms";
+    private static final String STRICT_FATAL_MS_PROP = "multiforge.watchdog.strict-fatal-ms";
     private static final long DEFAULT_WARN_MS = 500L; // 10× the 50ms tick period
+    /** A region tick this long is pathological everywhere; below it, strict mode warns. */
+    public static final long DEFAULT_STRICT_FATAL_MS = 10_000L;
 
     private static volatile Mode mode = parseMode(System.getProperty(STRICT_PROP, "off"));
     private static volatile long warnMs = parseWarnMs(System.getProperty(WARN_MS_PROP));
+    private static volatile long strictFatalMs = parseStrictFatalMs(System.getProperty(STRICT_FATAL_MS_PROP));
 
     /**
      * Robust parse that never throws — an invalid sysprop value falls
@@ -84,16 +95,25 @@ public final class RegionTickWatchdog {
      * {@link java.util.concurrent.Executors#newFixedThreadPool}).
      */
     public static long parseWarnMs(String raw) {
-        if (raw == null || raw.isBlank()) return DEFAULT_WARN_MS;
+        return parseMs(raw, DEFAULT_WARN_MS);
+    }
+
+    /** {@link #parseWarnMs} with the strict-fatal default; same robustness rules. */
+    static long parseStrictFatalMs(String raw) {
+        return parseMs(raw, DEFAULT_STRICT_FATAL_MS);
+    }
+
+    private static long parseMs(String raw, long fallback) {
+        if (raw == null || raw.isBlank()) return fallback;
         try {
             long parsed = Long.parseLong(raw.trim());
             // Accept 0 as a documented "always warn" idiom; only negative
             // values (nonsensical) fall back to the default. Earlier revision
             // rejected 0 too, which silently coerced a legitimate operator
             // knob to the default — see /67 round-2 finding.
-            return parsed < 0 ? DEFAULT_WARN_MS : parsed;
+            return parsed < 0 ? fallback : parsed;
         } catch (NumberFormatException e) {
-            return DEFAULT_WARN_MS;
+            return fallback;
         }
     }
 
@@ -205,6 +225,18 @@ public final class RegionTickWatchdog {
     }
 
     /**
+     * Whether a region tick of {@code tickNanos} (designed waits left out) is fatal
+     * in the current mode: {@link Mode#STRICT} only, and only from the strict fatal
+     * bar. {@link #exitTick} asks this of each region's own tick and the fork's tick
+     * barrier asks it of the longest tick of a level's batch
+     * ({@code RegionizedTickCoordinator.checkOverrun}), so a tick one of them lets
+     * pass cannot stop the server at the other.
+     */
+    public static boolean isStrictFatal(long tickNanos) {
+        return mode == Mode.STRICT && tickNanos >= strictFatalMs * 1_000_000L;
+    }
+
+    /**
      * Select the watchdog mode (the server applies its configured {@code
      * mode = "strict"} through this). {@code -Dmultiforge.regiontick.strict}
      * sets the initial value.
@@ -223,10 +255,16 @@ public final class RegionTickWatchdog {
         warnMs = ms;
     }
 
+    /** Test-only: adjust the strict-mode fatal bar in ms. */
+    public static void setStrictFatalMsForTesting(long ms) {
+        strictFatalMs = ms;
+    }
+
     /** Test-only: reset the state so a subsequent test sees a clean watchdog. */
     public static void resetForTesting() {
         mode = Mode.WARN;
         warnMs = DEFAULT_WARN_MS;
+        strictFatalMs = DEFAULT_STRICT_FATAL_MS;
         TICK_START_NANOS.remove();
     }
 
@@ -361,7 +399,9 @@ public final class RegionTickWatchdog {
      * returns (or throws). If the elapsed time exceeds the warn
      * threshold, records a violation.
      *
-     * @throws RegionTickOverrunException in {@link Mode#STRICT} only.
+     * @throws RegionTickOverrunException in {@link Mode#STRICT} only, and only from
+     *     the strict fatal bar ({@link #DEFAULT_STRICT_FATAL_MS}) — not the warn
+     *     threshold, which legal heavy work can cross.
      */
     public static void exitTick(Region region) {
         Long start = TICK_START_NANOS.get();
@@ -381,8 +421,8 @@ public final class RegionTickWatchdog {
                         + waitedNs / 1_000_000L + "ms of designed waits not counted) — "
                         + "likely a blocking wait, or more work than one region should carry");
 
-        if (mode == Mode.STRICT) {
-            throw new RegionTickOverrunException(region, elapsedMs, warnMs);
+        if (isStrictFatal(elapsedNs)) {
+            throw new RegionTickOverrunException(region, elapsedMs, strictFatalMs);
         }
     }
 

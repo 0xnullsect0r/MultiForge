@@ -319,7 +319,9 @@ public final class TickRegionScheduler implements AutoCloseable, RegionListener 
                 Thread.onSpinWait();
             }
         }
-        return new TickAllResult(total, List.copyOf(overrun));
+        // Observing measures nothing: a region still ticking at the deadline is at
+        // least the deadline into its tick.
+        return new TickAllResult(total, List.copyOf(overrun), overrun.isEmpty() ? 0L : Math.max(0L, deadlineNanos));
     }
 
     /**
@@ -410,10 +412,13 @@ public final class TickRegionScheduler implements AutoCloseable, RegionListener 
             finishedAt[i] = System.nanoTime();
         }
         List<RegionId> overrun = new ArrayList<>();
+        long longest = 0L;
         Throwable first = null;
         for (int i = 0; i < n; i++) {
-            boolean late = finishedAt[i] - startedAt[i] - waited[i] > Math.max(0L, deadlineNanos);
+            long own = finishedAt[i] - startedAt[i] - waited[i];
+            boolean late = own > Math.max(0L, deadlineNanos);
             if (late) overrun.add(batch.get(i).id());
+            longest = Math.max(longest, own);
             updateHot(states[i], placement[i]);
             if (failures[i] != null) {
                 if (first == null) first = failures[i];
@@ -423,7 +428,7 @@ public final class TickRegionScheduler implements AutoCloseable, RegionListener 
         if (first instanceof RuntimeException re) throw re;
         if (first instanceof Error err) throw err;
         if (first != null) throw new IllegalStateException("region tick failed", first);
-        return new TickAllResult(n, overrun);
+        return new TickAllResult(n, overrun, longest);
     }
 
     /**
@@ -661,21 +666,29 @@ public final class TickRegionScheduler implements AutoCloseable, RegionListener 
     }
 
     /**
-     * Result of {@link #tickAll(Collection, long)}: how many regions the
-     * caller synchronised against, and the ids of any that did not
-     * complete their in-flight tick within the deadline. The coordinator
-     * uses {@link #allCompleted()} to decide whether to route to the
-     * warn (default) or STRICT-mode throw path.
+     * Result of {@link #tickAll(Collection, long)} and {@link #driveTick}: how many
+     * regions the caller synchronised against, the ids of any that did not complete
+     * their tick within the deadline, and how long the longest of them ticked. The
+     * coordinator uses {@link #allCompleted()} to decide whether to warn, and
+     * {@link #longestTickNanos()} with {@link RegionTickWatchdog.Mode#STRICT} to
+     * decide whether to throw.
      */
     public static final class TickAllResult {
-        static final TickAllResult EMPTY = new TickAllResult(0, List.of());
+        static final TickAllResult EMPTY = new TickAllResult(0, List.of(), 0L);
 
         private final int regionCount;
         private final List<RegionId> overrunRegions;
+        private final long longestTickNanos;
 
-        public TickAllResult(int regionCount, List<RegionId> overrunRegions) {
+        /**
+         * @param longestTickNanos the longest region tick of the batch, designed waits
+         *     left out; 0 when nothing ticked, and never less than the deadline for
+         *     {@link #tickAll}, which only observes
+         */
+        public TickAllResult(int regionCount, List<RegionId> overrunRegions, long longestTickNanos) {
             this.regionCount = regionCount;
             this.overrunRegions = List.copyOf(overrunRegions);
+            this.longestTickNanos = longestTickNanos;
         }
 
         public int regionCount() {
@@ -684,6 +697,11 @@ public final class TickRegionScheduler implements AutoCloseable, RegionListener 
 
         public List<RegionId> overrunRegions() {
             return overrunRegions;
+        }
+
+        /** The longest region tick of the batch in nanoseconds, designed waits left out. */
+        public long longestTickNanos() {
+            return longestTickNanos;
         }
 
         public boolean allCompleted() {

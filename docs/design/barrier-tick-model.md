@@ -86,7 +86,7 @@ The worker pool size is `cores × threadsPerCore` from
 |---|---|
 | `off` | The regionized runtime is not installed: no regions, no workers, Vanilla's single-threaded level tick. The kill switch. What stays: writes from threads other than the server thread are still rerouted to it, the leaf locks and per-thread instances stay in place, the indexed entity tracker and the patched watchdog still run, and activation range and the push cap are off. For a byte-for-byte Vanilla control, compare against stock NeoForge (as the parity gate does). |
 | `hybrid` (default) | As above: regions in parallel; an ownership violation is rerouted to its owner with a rate-limited warning. |
-| `strict` | As hybrid, but an ownership violation throws and a region overrunning the barrier deadline throws. For regression runs. |
+| `strict` | As hybrid, but an ownership violation throws, and a region tick body running past the strict fatal bar (10 s default, `-Dmultiforge.watchdog.strict-fatal-ms`; the 500 ms warn threshold stays warn-only — legal heavy work like a chunk-load burst crosses it) throws. For regression runs. |
 
 ## Natural spawning
 
