@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## v1.12.9 - Strict mode's tick barrier honours the fatal bar
+
+**Upgrade if you run `mode = "strict"`.** Warn-mode servers (the default)
+behave the same as on v1.12.8.
+
+- **Fixed: a strict-mode server could still stop on a heavy-but-legal tick.**
+  v1.12.7 moved the region watchdog's strict throw to the 10-second fatal bar,
+  but the tick barrier kept its own check: any region past the 500 ms dispatch
+  deadline threw `RegionDispatchOverrunException` and stopped the server. The
+  barrier now judges the longest region tick of the level's batch (designed
+  waits left out) against the same fatal bar as the watchdog, so a tick one of
+  them lets pass no longer stops the server at the other. Found by the
+  nightly's strict-mode swarm, whose placement phase hit a 598 ms
+  chunk-generation tick (#120).
+
 ## v1.12.8 - Mod listeners registered by Method now fire
 
 **Upgrade if you run modded packs on 1.21.1** (such as All the Mods 10). Any
