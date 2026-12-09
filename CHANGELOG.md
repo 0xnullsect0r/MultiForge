@@ -1,5 +1,35 @@
 # CHANGELOG
 
+## v1.13.0 - Cross-region crash and ordering fixes
+
+**Upgrade if you run modded packs on 1.21.1** (such as All the Mods 10). This
+release backports the fixes from the 26.1 line's shared-state audit: work that
+reached into another region's state while that region ticked, which could crash
+the server, duplicate items or reorder ticks (#125).
+
+- **Fixed: crash paths found by the shared-state audit.** Attribute maps hold a
+  leaf lock. Ticking-chunk promotion waits for the barrier instead of running
+  while the owning region ticks. A `getBlockEntity` on another region's chunk
+  only reads. Spectator chunk moves and kicks land at the barrier. Random
+  sequences and capability listeners are locked. A background task under the
+  global token can no longer mutate the world as if it were a tick thread.
+- **Fixed: POI search filters ran inside the POI monitor.** A lightning-rod
+  filter could wait on a chunk load while holding the monitor the server thread
+  needed to finish that load.
+- **Fixed: portals, End crystals and block capture crossed regions.** Portal
+  destinations and End crystal callbacks run at the barrier. Block-snapshot
+  capture during a placement is per worker, so one region no longer captures or
+  restores another region's block changes.
+- **Fixed: damage, inventory and food changes on another region's entities.** A
+  block entity changing an entity another region is ticking now applies that
+  change after the barrier. `hurt` predicts its result. Adding to an inventory
+  empties the caller's stack and drops what does not fit. Taking items out
+  returns nothing rather than risk a duplicate.
+- **Fixed: tick ordering in region ticks.** Scheduled ticks get atomic sub-tick
+  orders, and `isHandlingTick` is true during a region's block phase, as
+  pistons expect.
+- GameTests cover each fix; the required GameTest floor is raised to match.
+
 ## v1.12.9 - Strict mode's tick barrier honours the fatal bar
 
 **Upgrade if you run `mode = "strict"`.** Warn-mode servers (the default)
