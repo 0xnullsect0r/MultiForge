@@ -101,6 +101,24 @@ class RegionTickWatchdogTest {
     }
 
     @Test
+    void strictFatalBarIsOneAnswerForTheWatchdogAndTheBarrier() {
+        // The fork's tick barrier asks this of the longest region tick of a level's
+        // batch. It used to throw for any overrun in strict mode, so the watchdog let
+        // a 598ms tick pass and the barrier stopped the server for it (nightly run
+        // 48152703421).
+        assertThat(RegionTickWatchdog.isStrictFatal(Long.MAX_VALUE)).isFalse(); // warn mode never throws
+
+        RegionTickWatchdog.setModeForTesting(RegionTickWatchdog.Mode.STRICT);
+        assertThat(RegionTickWatchdog.isStrictFatal(598_000_000L)).isFalse(); // heavy but legal
+        assertThat(RegionTickWatchdog.isStrictFatal(9_999_999_999L)).isFalse();
+        assertThat(RegionTickWatchdog.isStrictFatal(10_000_000_000L)).isTrue();
+
+        RegionTickWatchdog.setStrictFatalMsForTesting(250);
+        assertThat(RegionTickWatchdog.isStrictFatal(249_999_999L)).isFalse();
+        assertThat(RegionTickWatchdog.isStrictFatal(250_000_000L)).isTrue();
+    }
+
+    @Test
     void enterExitStateClearsAcrossTicks() {
         Region region = new ThreadedRegionizer(WORLD, 0).addChunk(new ChunkPos(0, 0));
         RegionTickWatchdog.setWarnMsForTesting(10_000);

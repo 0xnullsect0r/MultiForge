@@ -103,8 +103,9 @@ bracket it; designed waits (`beginWait`/`endWait`) are subtracted before
 comparing with the 500 ms threshold. A region still running after the
 dispatch deadline (500 ms, `-Dmultiforge.regiontick.dispatch-ms`, designed
 waits excluded) is reported as `region-tick.dispatch.overrun`; the server
-thread still waits for it. An exception in a region's tick is rethrown on
-the server thread after the barrier.
+thread still waits for it, and in strict mode it throws only from the
+strict fatal bar, on the longest region tick of the batch. An exception in
+a region's tick is rethrown on the server thread after the barrier.
 
 ## RegionizedTaskQueue.queueChunkTask
 
