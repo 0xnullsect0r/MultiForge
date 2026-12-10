@@ -184,7 +184,7 @@ tasks.register<JavaExec>("stress") {
 
 // Relay stdin lines to a booted server over RCON (see ServerConsole).
 tasks.register<JavaExec>("console") {
-    description = "Boot an installed server and relay stdin commands over RCON. [-Pserver] [-Pworkers] [-PworldSource=<dir>]."
+    description = "Boot an installed server and relay stdin commands over RCON. [-Pserver] [-Pworkers] [-PworldSource=<dir>] [-PmodpackDir=<dir>]."
     benchCommon("console")
     mainClass.set("net.multiforge.bench.harness.ServerConsole")
     standardInput = System.`in`
