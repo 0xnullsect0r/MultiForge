@@ -22,7 +22,8 @@ import java.time.Duration;
  * Boots an installed server ({@link BenchSetup}) and relays console commands
  * from stdin over RCON, printing each reply: a scriptable way to poke a live
  * MultiForge or stock server during verification runs. {@code
- * bench.worldSource} starts it from a copy of an existing world. A line
+ * bench.worldSource} starts it from a copy of an existing world, and {@code
+ * bench.modpackDir} (or {@code bench.modpackUrl}) installs a modpack's mods and config. A line
  * {@code sleep <seconds>} pauses; end of input saves and stops the server.
  *
  * <pre>
@@ -37,6 +38,14 @@ public final class ServerConsole {
                 BenchSetup.install(), workers, System.getProperty("bench.seed", "1234567890"));
         String world = System.getProperty("bench.worldSource", "").trim();
         if (!world.isEmpty()) config = config.withWorld(Path.of(world));
+        // -PmodpackDir / -PmodpackUrl: boot the pack, to reproduce a modpack crash on either server.
+        Path modpack = Atm10Bench.resolveModpack();
+        if (modpack != null) {
+            Path configDir = modpack.resolve("config");
+            config = config.withMods(
+                    modpack.resolve("mods"), java.nio.file.Files.isDirectory(configDir) ? configDir : null);
+            System.out.println("console: modpack=" + modpack.toAbsolutePath());
+        }
         try (HeadlessServerRunner runner = new HeadlessServerRunner(config, bootLog)) {
             if (!runner.boot(new MetricsCollector())) {
                 System.err.println("console: server failed to boot — see " + bootLog);
