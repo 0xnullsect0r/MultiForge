@@ -15,7 +15,7 @@ curl -fsSL https://github.com/0xnullsect0r/MultiForge/releases/download/mc26.1.2
 
 ### What changed since alpha.4
 
-- **ATM 11 ticks about twice as fast where Mo' Red is busy.** alpha.4 ran Ex
+- **Packs with Mo' Red (ATM 11) tick much faster under block changes.** alpha.4 ran Ex
   Machina's listeners on the serial lane, so every block change on a region
   worker waited for the server thread; under a 12-region ATM 11 swarm that was
   half of all serial-lane traffic. A new mod classification, `deferred`
