@@ -124,10 +124,13 @@ A region ticks on a worker thread only when that can help:
   round trip to the server thread. One player alone, or players close
   together, is this case.
 - **A region whose serial-lane hand-offs cost it more than
-  `serialLaneHotWaitMs` per tick** (default 5 ms) for 20 ticks in a row moves
-  to the server thread, where those events run directly, and ticks there
-  after the parallel regions finish. It goes back to a worker after 200 ticks
-  under a quarter of that. The cost is measured on a worker (the time waiting
+  `serialLaneHotWaitMs` per tick** (default 5 ms), **and more than its own tick
+  time**, for 20 ticks in a row moves to the server thread, where those events
+  run directly, and ticks there after the parallel regions finish. It goes back
+  to a worker after 200 ticks under a quarter of that or under half its own
+  time. The second condition (since v1.14.1) keeps a busy region on its worker:
+  on the server thread its whole tick would add to the one thread every hot
+  region and the level share, to save only its hand-offs. The cost is measured on a worker (the time waiting
   for the lane minus the listeners' own run time) and, on the server thread,
   estimated from the region's posts and the measured cost of one hand-off, so
   the rule follows what the hand-offs cost on this machine rather than a

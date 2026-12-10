@@ -456,6 +456,38 @@ class TickRegionSchedulerBarrierModeTest {
     }
 
     @Test
+    void aBusyRegionStaysOnItsWorkerWhenItsOwnTickOutweighsItsHandOffs() {
+        // 8 ms of hand-offs is over the 5 ms threshold, but the region computes 30 ms
+        // of its own: on the server thread it would add 30 ms there to save 8.
+        ThreadedRegionizer regionizer = new ThreadedRegionizer(WORLD, 0);
+        RegionizedTaskQueue queue = RegionizedTaskQueue.of(regionizer);
+        Region[] busy = new Region[1];
+        RegionTickBody body = r -> {
+            if (r != busy[0]) return;
+            for (int i = 0; i < 50; i++) RegionTickWatchdog.countSerialPost();
+            if (Thread.currentThread().getName().startsWith("multiforge-tick-")) {
+                RegionTickWatchdog.beginWait();
+                spin(8_000_000L);
+                RegionTickWatchdog.endWait(RegionTickWatchdog.SERIAL_LANE, 0L);
+            }
+            spin(30_000_000L);
+        };
+        try (TickRegionScheduler scheduler =
+                new TickRegionScheduler(2, body, queue, 32, TickRegionScheduler.Mode.BARRIER)) {
+            scheduler.setInlinePolicy(true, 5);
+            regionizer.addListener(scheduler);
+            Region a = regionizer.addChunk(new ChunkPos(0, 0));
+            Region b = regionizer.addChunk(new ChunkPos(500, 500));
+            busy[0] = a;
+            for (int i = 0; i < TickRegionScheduler.HOT_ENTER_TICKS + 5; i++) {
+                scheduler.driveTick(List.of(a, b), 5_000_000_000L, () -> false);
+            }
+            assertThat(scheduler.lastTickSerialOverheadNanos(a)).isGreaterThanOrEqualTo(8_000_000L);
+            assertThat(scheduler.lastTickPlacement(a)).isEqualTo(TickRegionScheduler.TickPlacement.WORKER);
+        }
+    }
+
+    @Test
     void aFewCheapHandOffsNeverMoveARegion() {
         // Many posts are not by themselves a reason to move: only the time they cost.
         ThreadedRegionizer regionizer = new ThreadedRegionizer(WORLD, 0);
