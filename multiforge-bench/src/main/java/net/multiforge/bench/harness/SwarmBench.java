@@ -296,7 +296,10 @@ public final class SwarmBench {
             if (waterMobs > 0) buildWaterCrowd(runner, swarm.names().get(0), waterMobs, extra);
             // Let the spread's chunk generation and sends settle before measuring.
             Thread.sleep(15_000);
-            swarm.setWalking(true);
+            // -Pwalk=false keeps the bots on their spots: far-apart bots then stay in separate
+            // regions without walking into fresh terrain, which a heavy pack generates slower
+            // than bots reach it, on stock as well.
+            swarm.setWalking(!"false".equals(System.getProperty("bench.walk")));
             swarm.enableBlockWork();
             ModBlockChurn churn = modBlocks.isEmpty()
                     ? null
