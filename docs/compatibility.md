@@ -192,6 +192,19 @@ The miner treats a missing chunk as empty and searches the rest. If it recurs on
 coordinates, check whether they are loaded (or reachable by the miner's
 anchor) on stock NeoForge.
 
+### `OutOfMemoryError: Requested array size exceeds VM limit` in `MultiblockManager.markTicked`
+
+Mekanism's multiblocks (and its addons') add themselves to an unsynchronised
+per-type queue on every tick. On parallel region workers that corrupts the queue
+until it outgrows the VM's array limit and the server crashes with "Ticking block
+entity" (seen on the 1.21.1 line up to v1.13.0). Since mc26.1.2-v2.0.0-alpha.4,
+block entities whose class (or a superclass) is in a package listed in
+`-Dmultiforge.serialBlockEntityPackages` (default `mekanism.`) tick on the server
+thread after the level's regions, in the same game tick, and every modded block
+entity's first tick does too. Add a mod's package there (comma-separated, in
+`user_jvm_args.txt`) if its block entities share unlocked state across
+positions; an empty value turns it off.
+
 ### `zip END header not found` on a file in `mods/`
 
 That file is not a valid jar. Usually a truncated download or a placeholder. Not MultiForge-specific.
