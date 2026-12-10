@@ -450,6 +450,11 @@ public final class HeadlessServerRunner implements AutoCloseable {
         props.put("enable-rcon", "true");
         props.put("rcon.password", RCON_PASSWORD);
         props.put("rcon.port", String.valueOf(rconPort));
+        // -PmaxTickTime=<ms> (-1 turns Vanilla's watchdog off): placing soak bots far apart
+        // generates a heavy pack's terrain synchronously, and one /tp into fresh ATM 10
+        // terrain outlasted the 60 s default on its own, before any measured tick.
+        String maxTickTime = System.getProperty("bench.maxTickTime");
+        if (maxTickTime != null && !maxTickTime.isBlank()) props.put("max-tick-time", maxTickTime.trim());
         props.putAll(config.serverProperties());
         StringBuilder sb = new StringBuilder();
         props.forEach((k, v) -> sb.append(k).append('=').append(v).append('\n'));

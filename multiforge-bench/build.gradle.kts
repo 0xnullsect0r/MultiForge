@@ -73,7 +73,7 @@ tasks.register<JavaExec>("worldDiff") {
 //   swarm    -Pplayers real protocol bots (MCProtocolLib), real time for ticks/20 s;
 //            -PswarmMode=armor-stand for the RCON armor-stand fallback
 //
-// Common: -Pserver=multiforge|stock, -Pinstaller=<jar>, -PextraJvmArgs="...", -PrconTimeout=<seconds>,
+// Common: -Pserver=multiforge|stock, -Pinstaller=<jar>, -PextraJvmArgs="...", -PrconTimeout=<seconds>, -PmaxTickTime=<ms>,
 // -PoutputFile=<json>, -PbootLog=<log>.
 // -------------------------------------------------------------------------
 
@@ -120,7 +120,8 @@ fun JavaExec.benchCommon(profile: String) {
             "modpackUrl" to "bench.modpackUrl",
             "modpackSha256" to "bench.modpackSha256",
             "outputFile" to "bench.outputFile",
-            "rconTimeout" to "bench.rconTimeout")
+            "rconTimeout" to "bench.rconTimeout",
+            "maxTickTime" to "bench.maxTickTime")
     passThrough.forEach { (prop, sys) -> (project.findProperty(prop) as String?)?.let { systemProperty(sys, it) } }
 }
 
@@ -184,7 +185,7 @@ tasks.register<JavaExec>("stress") {
 
 // Relay stdin lines to a booted server over RCON (see ServerConsole).
 tasks.register<JavaExec>("console") {
-    description = "Boot an installed server and relay stdin commands over RCON. [-Pserver] [-Pworkers] [-PworldSource=<dir>]."
+    description = "Boot an installed server and relay stdin commands over RCON. [-Pserver] [-Pworkers] [-PworldSource=<dir>] [-PmodpackDir=<dir>]."
     benchCommon("console")
     mainClass.set("net.multiforge.bench.harness.ServerConsole")
     standardInput = System.`in`
