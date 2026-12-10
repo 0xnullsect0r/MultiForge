@@ -10,7 +10,7 @@ own installer; the raw results are the JSON files under
 | Check | Where | What it proves |
 |---|---|---|
 | Unit tests, Spotless, GPL header | `ci.yml` → `build`, `client-build` | Runtime, API, scanner, installer and bench logic; jqwik properties for the regionizer's merge/split |
-| Fork build + GameTests | `ci.yml` → `fork-build` | The patches apply to NeoForge 21.1.251, the fork compiles, and every required GameTest passes (197 in v1.11.1) with every region ticking on a worker, in hybrid and in strict mode. That is NeoForge's own suite, which exercises Vanilla and NeoForge behaviour on the patched server, plus MultiForge's: scheduled block ticks, entity, block-entity and random ticks inside regions, rerouted cross-region and off-thread writes and their return values, event dispatch domains and the legacy serial lane, and region indexing |
+| Fork build + GameTests | `ci.yml` → `fork-build` | The patches apply to NeoForge 21.1.268, the fork compiles, and every required GameTest passes (197 in v1.11.1) with every region ticking on a worker, in hybrid and in strict mode. That is NeoForge's own suite, which exercises Vanilla and NeoForge behaviour on the patched server, plus MultiForge's: scheduled block ticks, entity, block-entity and random ticks inside regions, rerouted cross-region and off-thread writes and their return values, event dispatch domains and the legacy serial lane, and region indexing |
 | Mixin-target parity | `ci.yml` → `fork-build` (`:neoforge:checkMixinTargets`) | Every method and lambda of each Vanilla class MultiForge patches still exists with the same descriptor, so mods' mixins find their targets (see `multiforge-patches/README.md`) |
 | Scanner corpus | `ci.yml` → `client-build`, `scanner.yml` | Every scanner finding on the four fixture mods and the client mod matches `multiforge-scanner/corpus/expected.txt` |
 | Vanilla parity, scenarios, strict swarm, stress, updater | `nightly.yml` (and on the release candidate before tagging, `RELEASING.md`) | The live checks below, each night, on the installer built from that commit |
@@ -33,7 +33,7 @@ save; the GameTests and scenarios cover entities, block entities and the rest.
 ## Live checks
 
 All of these boot real servers through `multiforge-bench`: the MultiForge
-server from `:neoforge:installerJar`, and stock NeoForge 21.1.251 from its
+server from `:neoforge:installerJar`, and stock NeoForge 21.1.268 from its
 official installer (`-PstockInstaller=<jar>`, or downloaded from
 maven.neoforged.net). The bots are [MCProtocolLib](https://github.com/GeyserMC/MCProtocolLib)
 clients: they log in, walk, place and break blocks over the real protocol.

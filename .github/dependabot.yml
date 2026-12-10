@@ -13,7 +13,7 @@ updates:
     commit-message:
       prefix: "chore(deps)"
     ignore:
-      # Pinned to the versions NeoForge 21.1.251 / Minecraft 1.21.1 put on the
+      # Pinned to the versions NeoForge 21.1.268 / Minecraft 1.21.1 put on the
       # server's classpath (see multiforge-runtime/build.gradle.kts). The runtime
       # is jar-in-jar'd without its dependencies, so a newer API would compile
       # and then fail at runtime with NoSuchMethodError.

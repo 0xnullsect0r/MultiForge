@@ -111,7 +111,7 @@ See top-level `README.md`. Key directories:
 - Requires **JDK 21**, ~20 GB free disk for the NeoForge workspace.
 - Outer modules: `./gradlew build` (api, runtime, scanner, installer, bench,
   client, testmods). Spotless runs automatically.
-- The fork (`upstream/neoforge-1.21.1`, NeoForge 21.1.251, NeoDev build)
+- The fork (`upstream/neoforge-1.21.1`, NeoForge 21.1.268, NeoDev build)
   consumes api + runtime from mavenLocal. In order:
   1. `./gradlew :multiforge-api:publishToMavenLocal :multiforge-runtime:publishToMavenLocal`
   2. in `upstream/neoforge-1.21.1`: `./gradlew setup` (decompile + NeoForge

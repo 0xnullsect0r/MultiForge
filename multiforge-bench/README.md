@@ -15,7 +15,7 @@ RCON, the game port (protocol bots) and its console log.
   `:neoforge:installerJar` in `upstream/neoforge-1.21.1` (after publishing
   the api and runtime to mavenLocal), or `-Pinstaller=<jar>`.
 - **Stock NeoForge** (`-Pserver=stock`): installed from
-  `-PstockInstaller=<jar>`, or the official 21.1.251 installer downloaded
+  `-PstockInstaller=<jar>`, or the official 21.1.268 installer downloaded
   from maven.neoforged.net.
 
 Installs live under `multiforge-bench/build/server/<flavour>/` and are

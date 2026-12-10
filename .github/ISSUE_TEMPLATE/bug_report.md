@@ -6,7 +6,7 @@ labels: bug
 
 ## Environment
 
-- MultiForge version: the `--fml.neoForgeVersion` value near the top of `logs/latest.log` (e.g. `21.1.251-multiforge-1.11.1`)
+- MultiForge version: the `--fml.neoForgeVersion` value near the top of `logs/latest.log` (e.g. `21.1.268-multiforge-1.14.0`)
 - NeoForge base version:
 - Host OS / kernel:
 - CPU / cores / RAM:
