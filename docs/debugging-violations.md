@@ -40,6 +40,12 @@ for 60s)` appended, and the rest are silent. `0` silences every warning,
 and `[violations] policy = "reroute-only"` sets the budget to 0. The probe
 counters (below) still count every occurrence.
 
+**Which code reached the site.** The warning names the site and the regions,
+not the mod. Start the server with `-Dmultiforge.violations.stacks=true` and
+every logged warning (never a suppressed one) carries the stack of the call
+that reached the site, so the mod's frames show which code did it. Leave it
+off in production: the stacks are long.
+
 `ViolationLogger` also supports a per-mod budget keyed on
 `modId::site`, but no call site in the runtime or the fork currently
 passes a mod id, so every warning is site-scoped and shows `[-]` as its
