@@ -1,5 +1,46 @@
 # CHANGELOG
 
+## mc26.1.2-v2.0.0-alpha.3 — Minecraft 26.1.2
+
+**Still alpha. Not for important worlds.** Use it only on a world you can lose.
+Loading a 1.21.1 world in 26.1.2 upgrades it permanently. Needs Java 25 and a
+pinned release (`MF_VERSION=mc26.1.2-v2.0.0-alpha.3`): `latest` stays on the
+1.21.1 line, and this prerelease is never offered to 1.21.1 servers.
+
+Install into a new, empty server directory:
+
+```
+curl -fsSL https://github.com/0xnullsect0r/MultiForge/releases/download/mc26.1.2-v2.0.0-alpha.3/multiforge-update.sh | MF_VERSION=mc26.1.2-v2.0.0-alpha.3 JAVA_HOME=/path/to/jdk-25 sh
+```
+
+### What changed since alpha.2
+
+- **Strict mode no longer stops on heavy-but-legal ticks.** In
+  `mode = "strict"` the region watchdog threw at the 500 ms warning threshold,
+  and the tick barrier threw for any region past the 500 ms dispatch deadline,
+  so a chunk-generation burst could stop the server. Both now warn at 500 ms
+  and throw only past the strict fatal bar (10 s,
+  `-Dmultiforge.watchdog.strict-fatal-ms`), judged on the region's own tick
+  with designed waits left out. Ported from the 1.21.1 line's v1.12.7 and
+  v1.12.9 (#124).
+- **A Pelican egg for modpacks on 26.1** (`pelican-egg-modpack.json` in the
+  repository, not a release asset). It installs a modpack's server files on
+  top of a pinned `mc26.1.2` MultiForge release, and stages the pack download
+  on the server volume, since Wings mounts `/tmp` as a 100 MiB tmpfs in
+  install containers (#111).
+
+### What has been tested
+
+- All required GameTests pass, with every region on a worker, in hybrid and
+  in strict mode.
+- The modpack egg installed ATM 11 0.16.0-beta on alpha.2 on a real Pelican
+  node, and the server booted.
+
+### What has not been tested
+
+- Real players on any modpack, long runs, and worlds with real history.
+- Upgrading a world from 1.21.1. Do not do this with an alpha.
+
 ## mc26.1.2-v2.0.0-alpha.2 — Minecraft 26.1.2
 
 **Still alpha. Not for important worlds.** Use it only on a world you can lose.
