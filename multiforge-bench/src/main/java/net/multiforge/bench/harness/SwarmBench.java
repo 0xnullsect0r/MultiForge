@@ -48,6 +48,8 @@ import java.util.Random;
  * from {@code /multiforge tickstats} over exactly that window.
  */
 public final class SwarmBench {
+    /** Modded block ids to churn around the bots ({@code -PmodBlocks=true} with a modpack); empty otherwise. */
+    private static List<String> modBlocks = List.of();
 
     private static final String SWARM_TAG = "mfbench_swarm";
     private static final String BOT_PREFIX = "mfbot";
@@ -84,6 +86,10 @@ public final class SwarmBench {
             Path configDir = modpackDir.resolve("config");
             config = config.withMods(modpackDir.resolve("mods"), Files.isDirectory(configDir) ? configDir : null);
             System.out.println("SwarmBench: modpack=" + modpackDir.toAbsolutePath());
+            if (Boolean.getBoolean("bench.modBlocks")) {
+                modBlocks = ModBlockChurn.scan(modpackDir.resolve("mods"));
+                System.out.println("SwarmBench: " + modBlocks.size() + " modded blocks to churn around the bots");
+            }
         }
         MetricsCollector metrics = new MetricsCollector();
         Instant start = Instant.now();
@@ -292,6 +298,10 @@ public final class SwarmBench {
             Thread.sleep(15_000);
             swarm.setWalking(true);
             swarm.enableBlockWork();
+            ModBlockChurn churn = modBlocks.isEmpty()
+                    ? null
+                    : new ModBlockChurn(runner, swarm.names(), modBlocks, Long.getLong("bench.modBlockPeriodMs", 2000));
+            if (churn != null) churn.start();
 
             runner.beginMeasurement();
             long pollMs = Math.max(1000, Math.min(10_000, duration.toMillis() / 20));
@@ -303,6 +313,11 @@ public final class SwarmBench {
                 minConnected = Math.min(minConnected, swarm.connectedCount());
                 runner.safeQuery();
                 if (runner.hasTickStats()) regionMspt.sample(command(runner, "multiforge region list"));
+            }
+            if (churn != null) {
+                churn.stop();
+                extra.put("mod_blocks_set", churn.blocksSet());
+                extra.put("mod_blocks_refused", churn.refused());
             }
             runner.endMeasurement();
             regionMspt.report(extra);
