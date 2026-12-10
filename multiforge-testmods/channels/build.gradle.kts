@@ -13,7 +13,7 @@
 
 plugins {
     id("multiforge.base")
-    id("net.neoforged.moddev") version "2.0.140"
+    id("net.neoforged.moddev") version "2.0.149"
 }
 
 description = "MultiForge fixture mod mftest_channels — see multiforge-testmods/README.md."

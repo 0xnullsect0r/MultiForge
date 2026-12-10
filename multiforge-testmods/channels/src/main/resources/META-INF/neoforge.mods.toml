@@ -1,6 +1,6 @@
 # Fixture mod for MultiForge's bench swarm runs (multiforge-testmods/README.md).
 modLoader = "javafml"
-loaderVersion = "[3,)"
+loaderVersion = "[4,)"
 license = "GPL-3.0-only"
 
 [[mods]]
@@ -13,6 +13,6 @@ authors = "MultiForge authors"
 [[dependencies.mftest_channels]]
 modId = "neoforge"
 type = "required"
-versionRange = "[26.1,)"
+versionRange = "[21.1,)"
 ordering = "NONE"
 side = "SERVER"
