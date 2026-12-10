@@ -202,6 +202,7 @@ public class EventBusBridgeTests {
             calls.incrementAndGet();
         }
     }
+
     @GameTest(template = TestsMod.TEMPLATE_3x3)
     @TestHolder(description = {
             "Ex Machina is legacy by default (its listeners update one server-wide map from region-local events);",
@@ -210,16 +211,13 @@ public class EventBusBridgeTests {
     static void builtInLegacyModsYieldToConfigAndDeclaration(final DynamicTest test) {
         test.onGameTest(helper -> {
             java.util.Map<String, net.multiforge.runtime.event.ModSafety> none = java.util.Map.of();
-            helper.assertTrue(net.multiforge.neoforge.event.ModSafetyClassifier.resolve("exmachina", none, null)
-                    == net.multiforge.runtime.event.ModSafety.LEGACY, "exmachina is not legacy by default");
+            helper.assertTrue(net.multiforge.neoforge.event.ModSafetyClassifier.resolve("exmachina", none, null) == net.multiforge.runtime.event.ModSafety.LEGACY, "exmachina is not legacy by default");
             helper.assertTrue(net.multiforge.neoforge.event.ModSafetyClassifier.resolve("somemod", none, null) == null,
                     "an unknown mod got a built-in classification");
             helper.assertTrue(net.multiforge.neoforge.event.ModSafetyClassifier.resolve("exmachina",
-                    java.util.Map.of("exmachina", net.multiforge.runtime.event.ModSafety.HYBRID_SAFE), null)
-                    == net.multiforge.runtime.event.ModSafety.HYBRID_SAFE, "the operator's entry did not win");
+                    java.util.Map.of("exmachina", net.multiforge.runtime.event.ModSafety.HYBRID_SAFE), null) == net.multiforge.runtime.event.ModSafety.HYBRID_SAFE, "the operator's entry did not win");
             helper.assertTrue(net.multiforge.neoforge.event.ModSafetyClassifier.resolve("exmachina", none,
-                    net.multiforge.runtime.event.ModSafety.STRICT_SAFE)
-                    == net.multiforge.runtime.event.ModSafety.STRICT_SAFE, "the mod's own property did not win");
+                    net.multiforge.runtime.event.ModSafety.STRICT_SAFE) == net.multiforge.runtime.event.ModSafety.STRICT_SAFE, "the mod's own property did not win");
             helper.succeed();
         });
     }
