@@ -1293,7 +1293,11 @@ public class CommonHooks {
     }
 
     public static boolean shouldSuppressEnderManAnger(EnderMan enderMan, Player player, ItemStack mask) {
-        return mask.isEnderMask(player, enderMan) || NeoForge.EVENT_BUS.post(new EnderManAngerEvent(enderMan, player)).isCanceled();
+        if (mask.isEnderMask(player, enderMan)) return true;
+        // MultiForge: on a region worker, no post when the player is outside the enderman's
+        // view cone; Vanilla answers false then whatever listeners decide (EnderManAngerFilter).
+        if (net.multiforge.neoforge.world.EnderManAngerFilter.skipPost(enderMan, player)) return false;
+        return NeoForge.EVENT_BUS.post(new EnderManAngerEvent(enderMan, player)).isCanceled();
     }
 
     private static final Lazy<Map<String, StructuresBecomeConfiguredFix.Conversion>> FORGE_CONVERSION_MAP = Lazy.of(() -> {
