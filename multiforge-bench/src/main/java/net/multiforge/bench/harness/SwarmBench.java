@@ -313,6 +313,7 @@ public final class SwarmBench {
             extra.put("blocks_placed", swarm.blocksPlaced());
             extra.put("blocks_broken", swarm.blocksBroken());
             extra.put("position_corrections", swarm.corrections());
+            extra.put("bot_packets_dropped", swarm.packetsDropped());
             extra.put("regions", regionCount(runner));
             if (!swarm.disconnects().isEmpty())
                 extra.put("bot_disconnects", swarm.disconnects().toString());

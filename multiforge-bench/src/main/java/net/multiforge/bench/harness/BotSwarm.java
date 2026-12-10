@@ -12,6 +12,9 @@
  */
 package net.multiforge.bench.harness;
 
+import io.netty.buffer.ByteBuf;
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.ChannelPipeline;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -26,10 +29,13 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import org.cloudburstmc.math.vector.Vector3i;
 import org.geysermc.mcprotocollib.network.Session;
+import org.geysermc.mcprotocollib.network.event.session.ConnectedEvent;
 import org.geysermc.mcprotocollib.network.event.session.DisconnectedEvent;
 import org.geysermc.mcprotocollib.network.event.session.SessionAdapter;
 import org.geysermc.mcprotocollib.network.packet.Packet;
 import org.geysermc.mcprotocollib.network.tcp.TcpClientSession;
+import org.geysermc.mcprotocollib.network.tcp.TcpPacketCodec;
+import org.geysermc.mcprotocollib.network.tcp.TcpSession;
 import org.geysermc.mcprotocollib.protocol.MinecraftProtocol;
 import org.geysermc.mcprotocollib.protocol.data.game.entity.object.Direction;
 import org.geysermc.mcprotocollib.protocol.data.game.entity.player.Hand;
@@ -91,6 +97,7 @@ public final class BotSwarm implements AutoCloseable {
     private final AtomicLong blocksBroken = new AtomicLong();
     private final AtomicLong teleportsAccepted = new AtomicLong();
     private final AtomicLong corrections = new AtomicLong();
+    private final AtomicLong packetsDropped = new AtomicLong();
     private final Map<String, String> disconnects = new ConcurrentHashMap<>();
     private volatile boolean closing;
     private volatile boolean walking = true;
@@ -162,6 +169,42 @@ public final class BotSwarm implements AutoCloseable {
 
     public long teleportsAccepted() {
         return teleportsAccepted.get();
+    }
+
+    /**
+     * Clientbound packets the bots could not decode and dropped (see {@link TolerantCodec}):
+     * on a modpack, those that carry modded registry entries.
+     */
+    public long packetsDropped() {
+        return packetsDropped.get();
+    }
+
+    /**
+     * MCProtocolLib's codec, except that a clientbound packet it cannot decode is dropped
+     * instead of closing the connection. MCProtocolLib knows only Vanilla's registries, so
+     * on a modpack any packet naming a modded data component, item or entity type (an
+     * inventory, an entity's equipment or metadata) failed with "Received id N for
+     * DataComponentType when the maximum was 110" and disconnected every bot before it
+     * joined. Frames are length-delimited by the sizer ahead of this codec, so one
+     * frame is one packet and skipping it leaves the stream aligned. A bot needs none of
+     * these packets to walk and build.
+     */
+    private final class TolerantCodec extends TcpPacketCodec {
+        TolerantCodec(org.geysermc.mcprotocollib.network.Session session) {
+            super(session, true);
+        }
+
+        @Override
+        protected void decode(ChannelHandlerContext ctx, ByteBuf in, List<Object> out) {
+            int before = out.size();
+            try {
+                super.decode(ctx, in, out);
+            } catch (RuntimeException e) {
+                while (out.size() > before) out.remove(out.size() - 1);
+                in.skipBytes(in.readableBytes());
+                packetsDropped.incrementAndGet();
+            }
+        }
     }
 
     /** Server position corrections after joining (walked into terrain, or moved too far in one step). */
@@ -258,6 +301,16 @@ public final class BotSwarm implements AutoCloseable {
                 if (!inWorld) {
                     inWorld = true;
                     joined.incrementAndGet();
+                }
+            }
+        }
+
+        @Override
+        public void connected(ConnectedEvent event) {
+            if (event.getSession() instanceof TcpSession network && network.getChannel() != null) {
+                ChannelPipeline pipeline = network.getChannel().pipeline();
+                if (pipeline.get("codec") instanceof TcpPacketCodec && !(pipeline.get("codec") instanceof TolerantCodec)) {
+                    pipeline.replace("codec", "codec", new TolerantCodec(network));
                 }
             }
         }
