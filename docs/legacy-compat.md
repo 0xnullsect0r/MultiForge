@@ -39,6 +39,7 @@ operator or mod author can tune.
 | `multiforge_safety` | Unannotated listeners run… | Use for |
 |---|---|---|
 | `legacy` | on the serial lane, for every event | Mods that share unsynchronised state across listeners and break under `hybrid-safe`. |
+| `deferred` | posted on a region worker: on the server thread after the level's regions, and the worker does not wait; elsewhere as `legacy` | Mods whose listeners only record what happened for later work and never cancel an event or set its result (Ex Machina, built in). |
 | `hybrid-safe` (default) | on the posting region worker for block/chunk/entity-local events, on the serial lane otherwise | Most mods. |
 
 **The default trusts undeclared mods on local events.** A mod that declares

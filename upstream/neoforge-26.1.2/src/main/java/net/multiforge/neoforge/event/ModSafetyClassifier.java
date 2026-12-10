@@ -42,7 +42,7 @@ import org.jetbrains.annotations.ApiStatus;
  * <pre>
  * # config/multiforge-mods.toml
  * [mods]
- * examplemod = "legacy"        # legacy | hybrid-safe | strict-safe
+ * examplemod = "legacy"        # legacy | deferred | hybrid-safe | strict-safe
  * </pre>
  *
  * A mod declares its own classification in {@code neoforge.mods.toml}:
@@ -67,10 +67,13 @@ public final class ModSafetyClassifier {
      * its {@code NeighborNotifyEvent} and {@code VanillaGameEvent} listeners add to one
      * server-wide {@code HashMap} of positions, drained at {@code ServerTickEvent.Post}.
      * From parallel region workers it threw {@code ConcurrentModificationException}
-     * and stopped an ATM 11 server ("Exception ticking world").</li>
+     * and stopped an ATM 11 server ("Exception ticking world"). The listeners only queue
+     * positions and never cancel, so they are deferred rather than legacy: as legacy
+     * listeners of two events fired on nearly every block change they made up half the
+     * serial lane's hand-offs under an ATM 11 swarm.</li>
      * </ul>
      */
-    static final Map<String, ModSafety> BUILT_IN = Map.of("exmachina", ModSafety.LEGACY);
+    static final Map<String, ModSafety> BUILT_IN = Map.of("exmachina", ModSafety.DEFERRED);
 
     private ModSafetyClassifier() {}
 
@@ -124,7 +127,7 @@ public final class ModSafetyClassifier {
         } catch (IllegalArgumentException e) {
             ViolationLogger.warn(
                     "ModSafetyClassifier",
-                    "mod " + mod.getModId() + " declares " + PROPERTY + " = \"" + s + "\"; expected legacy, hybrid-safe or strict-safe");
+                    "mod " + mod.getModId() + " declares " + PROPERTY + " = \"" + s + "\"; expected legacy, deferred, hybrid-safe or strict-safe");
             return null;
         }
     }
@@ -140,6 +143,10 @@ public final class ModSafetyClassifier {
                         # Per-mod thread-safety classification for MultiForge event listeners.
                         # Applies to listeners without a @DispatchDomain annotation.
                         #   legacy       every listener runs on the serial lane (one at a time)
+                        #   deferred     a listener of an event posted on a region worker runs on
+                        #                the server thread after the level's regions, and the
+                        #                worker does not wait (only for listeners that never
+                        #                cancel an event or set its result)
                         #   hybrid-safe  block/entity-local events run on region workers,
                         #                the rest on the serial lane (the default)
                         #   strict-safe  every listener runs on the posting thread
@@ -166,7 +173,7 @@ public final class ModSafetyClassifier {
                     out.put(entry.getKey(), ModSafety.parse(s));
                 } catch (IllegalArgumentException e) {
                     ViolationLogger.warn(
-                            "ModSafetyClassifier", FILE + ": " + entry.getKey() + " = \"" + s + "\" is not legacy, hybrid-safe or strict-safe");
+                            "ModSafetyClassifier", FILE + ": " + entry.getKey() + " = \"" + s + "\" is not legacy, deferred, hybrid-safe or strict-safe");
                 }
             }
         } catch (IOException | RuntimeException e) {

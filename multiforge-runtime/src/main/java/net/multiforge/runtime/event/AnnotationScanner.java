@@ -77,7 +77,9 @@ public final class AnnotationScanner {
         public DispatchDomainKind effectiveDomain(ModSafety safety) {
             if (explicit) return domain;
             return switch (safety) {
-                case LEGACY -> DispatchDomainKind.LEGACY_SERIAL;
+                // DEFERRED: where the listener cannot be deferred, it runs as a legacy one
+                // (see RoutingListenerWrapper#accept).
+                case LEGACY, DEFERRED -> DispatchDomainKind.LEGACY_SERIAL;
                 case STRICT_SAFE -> DispatchDomainKind.REGION;
                 case HYBRID_SAFE -> domain;
             };

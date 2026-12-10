@@ -211,9 +211,11 @@ Ex Machina, the mechanical-power library bundled with Mo' Red, adds positions to
 one server-wide map from its `NeighborNotifyEvent` and `VanillaGameEvent`
 listeners. Run inline on parallel region workers, that map was corrupted and the
 server stopped with "Exception ticking world". Since mc26.1.2-v2.0.0-alpha.4
-MultiForge classifies `exmachina` as `legacy` by default, so its listeners run
-on the serial lane. An entry for it in `config/multiforge-mods.toml` (or the
-mod's own `multiforge_safety` property) overrides that.
+MultiForge classifies `exmachina` by default: as `legacy` in alpha.4, and as
+`deferred` since alpha.5, so its listeners run on the server thread after the
+level's regions without making a region worker wait. An entry for it in
+`config/multiforge-mods.toml` (or the mod's own `multiforge_safety` property)
+overrides that.
 
 ### `zip END header not found` on a file in `mods/`
 

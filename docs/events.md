@@ -85,7 +85,7 @@ A mod declares itself in `neoforge.mods.toml`:
 
 ```toml
 [modproperties.examplemod]
-multiforge_safety = "strict-safe"   # legacy | hybrid-safe | strict-safe
+multiforge_safety = "strict-safe"   # legacy | deferred | hybrid-safe | strict-safe
 ```
 
 A server operator overrides that in `config/multiforge-mods.toml`

@@ -30,6 +30,16 @@ public enum ModSafety {
     /** Every unannotated listener runs on the serial lane. For mods with unsynchronised global state. */
     LEGACY,
     /**
+     * Every unannotated listener, when its event is posted on a region worker, runs on
+     * the server thread after the level's regions finished ticking, and the worker does
+     * not wait for it. Off a region worker it runs as {@link #LEGACY}. For mods whose
+     * listeners only record what happened, for work they do later on the server thread
+     * (Ex Machina queues positions it recomputes at {@code ServerTickEvent.Post}): such a
+     * listener must not cancel the event or set its result, which its poster has read
+     * by then.
+     */
+    DEFERRED,
+    /**
      * Unannotated listeners of events MultiForge knows to be local to one
      * block, chunk or entity (see {@link EventTypeDomainMap}) run on the
      * posting region worker; all others run on the serial lane. The default.
@@ -38,12 +48,12 @@ public enum ModSafety {
     /** Every unannotated listener runs on the posting thread. For mods that are thread-safe. */
     STRICT_SAFE;
 
-    /** Parse {@code legacy}, {@code hybrid-safe} or {@code strict-safe} (case-insensitive). */
+    /** Parse {@code legacy}, {@code deferred}, {@code hybrid-safe} or {@code strict-safe} (case-insensitive). */
     public static ModSafety parse(String value) {
         return valueOf(value.trim().replace('-', '_').toUpperCase(Locale.ROOT));
     }
 
-    /** The config-file spelling: {@code legacy}, {@code hybrid-safe}, {@code strict-safe}. */
+    /** The config-file spelling: {@code legacy}, {@code deferred}, {@code hybrid-safe}, {@code strict-safe}. */
     public String configName() {
         return name().toLowerCase(Locale.ROOT).replace('_', '-');
     }

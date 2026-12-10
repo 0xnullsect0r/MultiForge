@@ -205,13 +205,13 @@ public class EventBusBridgeTests {
 
     @GameTest(template = TestsMod.TEMPLATE_3x3)
     @TestHolder(description = {
-            "Ex Machina is legacy by default (its listeners update one server-wide map from region-local events);",
+            "Ex Machina is deferred by default (its listeners queue positions in one server-wide map from region-local events);",
             "an operator's entry and the mod's own property still win."
     })
     static void builtInLegacyModsYieldToConfigAndDeclaration(final DynamicTest test) {
         test.onGameTest(helper -> {
             java.util.Map<String, net.multiforge.runtime.event.ModSafety> none = java.util.Map.of();
-            helper.assertTrue(net.multiforge.neoforge.event.ModSafetyClassifier.resolve("exmachina", none, null) == net.multiforge.runtime.event.ModSafety.LEGACY, "exmachina is not legacy by default");
+            helper.assertTrue(net.multiforge.neoforge.event.ModSafetyClassifier.resolve("exmachina", none, null) == net.multiforge.runtime.event.ModSafety.DEFERRED, "exmachina is not deferred by default");
             helper.assertTrue(net.multiforge.neoforge.event.ModSafetyClassifier.resolve("somemod", none, null) == null,
                     "an unknown mod got a built-in classification");
             helper.assertTrue(net.multiforge.neoforge.event.ModSafetyClassifier.resolve("exmachina",
