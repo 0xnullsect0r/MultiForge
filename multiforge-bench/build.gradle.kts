@@ -104,7 +104,7 @@ fun JavaExec.benchCommon(profile: String) {
             "bench.forkLibs",
             rootProject.projectDir.resolve("upstream/neoforge-1.21.1/projects/neoforge/build/libs").absolutePath)
     systemProperty(
-            "bench.neoforgeVersion", rootProject.findProperty("neoForgeVersion") as String? ?: "21.1.251")
+            "bench.neoforgeVersion", rootProject.findProperty("neoForgeVersion") as String? ?: "21.1.268")
     systemProperty(
             "bench.bootLog",
             (project.findProperty("bootLog") as String?)

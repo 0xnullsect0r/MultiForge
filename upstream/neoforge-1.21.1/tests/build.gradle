@@ -9,8 +9,6 @@ apply plugin : net.neoforged.neodev.NeoDevExtraPlugin
 evaluationDependsOn(":neoforge")
 
 def neoforgeProject = project(':neoforge')
-def testframeworkProject = project(':testframework')
-def coremodsProject = project(':neoforge-coremods')
 
 sourceSets {
     main {
@@ -22,8 +20,8 @@ sourceSets {
 }
 
 dependencies {
-    implementation(neoforgeProject)
-    implementation(testframeworkProject)
+    implementation(project(':neoforge'))
+    implementation(project(':testframework'))
 
     // MultiForge fork addition: the ownership-enforcement fixture under
     // net/multiforge/testfixtures/ (src/main/java) asserts against
@@ -41,8 +39,8 @@ dependencies {
 
     junitImplementation("org.assertj:assertj-core:${project.assertj_core}")
     junitImplementation "net.neoforged.fancymodloader:junit-fml:${project.fancy_mod_loader_version}"
-    junitImplementation(neoforgeProject)
-    junitImplementation(testframeworkProject)
+    junitImplementation(project(':neoforge'))
+    junitImplementation(project(':testframework'))
 
     compileOnly "org.jetbrains:annotations:${project.jetbrains_annotations_version}"
 }
@@ -75,7 +73,7 @@ neoDev {
             sourceSet sourceSets.junit
         }
         coremods {
-            sourceSet coremodsProject.sourceSets.main
+            sourceSet project(':neoforge-coremods').sourceSets.main
         }
     }
 

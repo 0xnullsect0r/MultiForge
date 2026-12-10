@@ -82,7 +82,7 @@ public final class BenchSetup {
     }
 
     private static Path stockInstaller(Path root) throws IOException, InterruptedException {
-        String version = System.getProperty("bench.neoforgeVersion", "21.1.251");
+        String version = System.getProperty("bench.neoforgeVersion", "21.1.268");
         String source = System.getProperty(
                 "bench.stockInstaller",
                 "https://maven.neoforged.net/releases/net/neoforged/neoforge/" + version + "/neoforge-" + version

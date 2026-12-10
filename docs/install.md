@@ -290,7 +290,7 @@ rm -f config/multiforge-*.toml
 ./run.sh                                           # back on stock NeoForge
 ```
 
-The MultiForge artifacts left under `libraries/net/neoforged/neoforge/21.1.251-multiforge-*/` are inert once the launcher no longer points at them; delete that directory too if you want the space back.
+The MultiForge artifacts left under `libraries/net/neoforged/neoforge/21.1.*-multiforge-*/` are inert once the launcher no longer points at them; delete that directory too if you want the space back.
 
 That the world stays compatible is checked, not assumed: the vanilla-parity gate ticks one world on stock NeoForge and on MultiForge and compares the terrain chunk by chunk ([docs/verification/README.md](verification/README.md)).
 
@@ -355,7 +355,7 @@ It does not accept the Minecraft EULA for you: the egg's EULA feature asks on fi
 Once the server is up, the boot log identifies the fork and shows the runtime starting:
 
 ```
-NeoForge mod loading, version 21.1.251-multiforge-<ver>, for MC 1.21.1
+NeoForge mod loading, version 21.1.268-multiforge-<ver>, for MC 1.21.1
 multiforge:debug/v1 emitters installed (heartbeat + region-map + pin-list + violations)
 MultiForge: /multiforge Brigadier tree registered with tab-completion
 ```
@@ -376,7 +376,7 @@ For deep observability (region borders, MSPT heatmap, live pin selection) downlo
 
 **"Unsupported class file major version 7X" at mod scan.** Your `java` is a JDK newer than 21 (`70` = JDK 26, `69` = JDK 25, `68` = JDK 24, `67` = JDK 23, `66` = JDK 22). SpongeMixin — bundled by nearly every 1.21.1 mod, including everything in ATM10 / AllTheModsX / most kitchen-sink packs — ships a class-file reader that only understands Java 21 bytecode and rejects anything newer, which crashes mod-loading before MultiForge or NeoForge ever gets a chance to run. Fix: install Temurin 21 (`sudo pacman -S jdk21-temurin` / `apt install temurin-21-jdk` / `brew install temurin@21`), then re-invoke the launcher with an explicit JDK path — for example `JAVA_HOME=/usr/lib/jvm/temurin-21-jdk ./run.sh`. From v1.11.1 the installer-generated `run.sh` and `run.bat` refuse to start on anything but Java 21, with this message. See Requirements above.
 
-**Mods refuse to load: "Mod X requires neoforge 21.1.NNN or above / Currently, neoforge is 21.1.251-multiforge-…".** MultiForge is based on NeoForge 21.1.251, the latest 1.21.1 release; a mod needing something newer is refused by stock NeoForge 21.1.251 too. See [`compatibility.md`](compatibility.md). If instead the line reads `Currently, neoforge is 1.21.1-v…-beta`, you are on v1.5.0 or older, where the reported version was not a NeoForge version at all and *every* mod was refused; upgrade to v1.5.1+.
+**Mods refuse to load: "Mod X requires neoforge 21.1.NNN or above / Currently, neoforge is 21.1.268-multiforge-…".** MultiForge is based on NeoForge 21.1.268, the latest 1.21.1 release; a mod needing something newer is refused by stock NeoForge 21.1.251 too. See [`compatibility.md`](compatibility.md). If instead the line reads `Currently, neoforge is 1.21.1-v…-beta`, you are on v1.5.0 or older, where the reported version was not a NeoForge version at all and *every* mod was refused; upgrade to v1.5.1+.
 
 **Server won't boot: `error: cannot find symbol` / `NoClassDefFoundError`.** The runtime jar didn't land on the classpath. Verify the MultiForge artifacts exist under `libraries/net/neoforged/neoforge/<version>/` and that `run.sh` points at that version's `unix_args.txt`.
 
@@ -385,8 +385,8 @@ For deep observability (region borders, MSPT heatmap, live pin selection) downlo
 **Is MultiForge actually running?** The fork identifies itself in three places at boot:
 
 ```
-ModLauncher running: args [..., --fml.neoForgeVersion, 21.1.251-multiforge-<ver>, ...]
-NeoForge mod loading, version 21.1.251-multiforge-<ver>, for MC 1.21.1
+ModLauncher running: args [..., --fml.neoForgeVersion, 21.1.268-multiforge-<ver>, ...]
+NeoForge mod loading, version 21.1.268-multiforge-<ver>, for MC 1.21.1
 multiforge:debug/v1 emitters installed (heartbeat + region-map + pin-list + violations)
 MultiForge: /multiforge Brigadier tree registered with tab-completion
 ```
