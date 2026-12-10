@@ -72,7 +72,7 @@ tasks.register<JavaExec>("worldDiff") {
 //   swarm    -Pplayers real protocol bots (MCProtocolLib), real time for ticks/20 s;
 //            -PswarmMode=armor-stand for the RCON armor-stand fallback
 //
-// Common: -Pserver=multiforge|stock, -Pinstaller=<jar>, -PextraJvmArgs="...",
+// Common: -Pserver=multiforge|stock, -Pinstaller=<jar>, -PextraJvmArgs="...", -PrconTimeout=<seconds>,
 // -PoutputFile=<json>, -PbootLog=<log>.
 // -------------------------------------------------------------------------
 
@@ -118,7 +118,8 @@ fun JavaExec.benchCommon(profile: String) {
             "modpackDir" to "bench.modpackDir",
             "modpackUrl" to "bench.modpackUrl",
             "modpackSha256" to "bench.modpackSha256",
-            "outputFile" to "bench.outputFile")
+            "outputFile" to "bench.outputFile",
+            "rconTimeout" to "bench.rconTimeout")
     passThrough.forEach { (prop, sys) -> (project.findProperty(prop) as String?)?.let { systemProperty(sys, it) } }
 }
 
@@ -205,16 +206,25 @@ tasks.register<JavaExec>("vanilla") {
 tasks.register<JavaExec>("swarm") {
     description = "Real-time player swarm: -Pplayers protocol bots walk, place and break for ticks/20 s. " +
             "[-Pplayers=20] [-Pticks=12000] [-Pworkers] [-Pspread=512] [-PrenderDistance=8] " +
-            "[-PswarmMode=bots|armor-stand] [-Pmobs=0] [-PwaterMobs=0] [-PwaterOffset=24] [-PregionSize=<chunks>] [-PfarArea=x,z] [-PmodpackDir=<dir>] [-Pserver=stock]."
+            "[-PswarmMode=bots|armor-stand] [-Pmobs=0] [-PwaterMobs=0] [-PwaterOffset=24] [-PregionSize=<chunks>] [-PfarArea=x,z] [-PmodpackDir=<dir>] " +
+            "[-PmodBlocks=true] [-PmodBlockPeriodMs=2000] [-Pwalk=false] [-Pserver=stock]."
     val players = (project.findProperty("players") as String?) ?: "20"
     benchCommon("swarm-$players")
     mainClass.set("net.multiforge.bench.harness.SwarmBench")
     systemProperty("bench.players", players)
+    // mftest-channels rides along whenever a modpack is given: its channel dump
+    // is what lets the bots pass NeoForge negotiation against the pack (see
+    // NeoForgeNegotiation). Bare-server swarms skip it and stay vanilla clients.
+    val channelsMod = project(":multiforge-testmods:channels").tasks.named<Jar>("jar")
+    dependsOn(channelsMod)
+    doFirst {
+        systemProperty("bench.testmods", channelsMod.get().archiveFile.get().asFile.absolutePath)
+    }
     if (project.findProperty("outputFile") == null) {
         val server = (project.findProperty("server") as String?) ?: "multiforge"
         systemProperty("bench.outputFile", benchResultsDir.resolve("swarm-$players-$server.json").absolutePath)
     }
-    listOf("spread", "renderDistance", "swarmMode", "mobs", "regionSize", "farArea", "waterMobs", "waterOffset").forEach { prop ->
+    listOf("spread", "renderDistance", "swarmMode", "mobs", "regionSize", "farArea", "waterMobs", "waterOffset", "modBlocks", "modBlockPeriodMs", "walk").forEach { prop ->
         (project.findProperty(prop) as String?)?.let { systemProperty("bench.$prop", it) }
     }
 }

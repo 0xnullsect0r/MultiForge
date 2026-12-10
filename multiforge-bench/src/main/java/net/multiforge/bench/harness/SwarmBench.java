@@ -48,6 +48,8 @@ import java.util.Random;
  * from {@code /multiforge tickstats} over exactly that window.
  */
 public final class SwarmBench {
+    /** Modded block ids to churn around the bots ({@code -PmodBlocks=true} with a modpack); empty otherwise. */
+    private static List<String> modBlocks = List.of();
 
     private static final String SWARM_TAG = "mfbench_swarm";
     private static final String BOT_PREFIX = "mfbot";
@@ -81,9 +83,38 @@ public final class SwarmBench {
         // clients, so with a pack that requires client mods use swarmMode=armor-stand.
         Path modpackDir = Atm10Bench.resolveModpack();
         if (modpackDir != null) {
+            // mftest_channels (bench.testmods) rides along so, after boot, the
+            // bots can advertise the pack's channels and pass negotiation.
+            Path modsDir = modpackDir.resolve("mods");
+            String testmods = System.getProperty("bench.testmods", "").trim();
+            if (!testmods.isEmpty()) {
+                Path merged = Path.of(
+                                System.getProperty("bench.bootLog", "multiforge-bench/build/bench-logs/swarm-boot.log"))
+                        .toAbsolutePath()
+                        .getParent()
+                        .resolve("swarm-mods");
+                HeadlessServerRunner.deleteRecursively(merged);
+                Files.createDirectories(merged);
+                try (var stream = Files.list(modsDir)) {
+                    for (Path jar :
+                            (Iterable<Path>) stream.filter(p -> p.toString().endsWith(".jar"))::iterator) {
+                        Files.copy(jar, merged.resolve(jar.getFileName()));
+                    }
+                }
+                for (String jar : testmods.split(",")) {
+                    Files.copy(
+                            Path.of(jar.trim()),
+                            merged.resolve(Path.of(jar.trim()).getFileName()));
+                }
+                modsDir = merged;
+            }
             Path configDir = modpackDir.resolve("config");
-            config = config.withMods(modpackDir.resolve("mods"), Files.isDirectory(configDir) ? configDir : null);
+            config = config.withMods(modsDir, Files.isDirectory(configDir) ? configDir : null);
             System.out.println("SwarmBench: modpack=" + modpackDir.toAbsolutePath());
+            if (Boolean.getBoolean("bench.modBlocks")) {
+                modBlocks = ModBlockChurn.scan(modpackDir.resolve("mods"));
+                System.out.println("SwarmBench: " + modBlocks.size() + " modded blocks to churn around the bots");
+            }
         }
         MetricsCollector metrics = new MetricsCollector();
         Instant start = Instant.now();
@@ -107,7 +138,14 @@ public final class SwarmBench {
             boolean ok;
             if (mode.equals("bots")) {
                 try {
-                    ok = runBots(runner, metrics, players, spread, renderDistance, churnDuration, extra);
+                    // The pack's channels, dumped by mftest_channels at server
+                    // start, become the bots' neoforge:register advertisement;
+                    // without it a pack server rejects them as vanilla clients.
+                    Path channelsDump = config.install().dir().resolve("multiforge-bench-channels.txt");
+                    byte[] channels = Files.isRegularFile(channelsDump)
+                            ? NeoForgeNegotiation.encodeChannelsFile(channelsDump)
+                            : null;
+                    ok = runBots(runner, metrics, players, spread, renderDistance, churnDuration, extra, channels);
                 } catch (IOException e) {
                     // The server died mid-run (RCON dropped): record that instead of
                     // leaving no result behind.
@@ -265,9 +303,11 @@ public final class SwarmBench {
             int spread,
             int renderDistance,
             Duration duration,
-            Map<String, Object> extra)
+            Map<String, Object> extra,
+            byte[] negotiationChannels)
             throws IOException, InterruptedException {
         try (BotSwarm swarm = new BotSwarm("127.0.0.1", runner.gamePort(), renderDistance)) {
+            swarm.setNegotiationChannels(negotiationChannels);
             // Bots stand still until they are placed: hundreds of players walking at
             // the spawn point is quadratic entity-tracking work no server survives,
             // and not what a real server sees.
@@ -290,8 +330,15 @@ public final class SwarmBench {
             if (waterMobs > 0) buildWaterCrowd(runner, swarm.names().get(0), waterMobs, extra);
             // Let the spread's chunk generation and sends settle before measuring.
             Thread.sleep(15_000);
-            swarm.setWalking(true);
+            // -Pwalk=false keeps the bots on their spots: far-apart bots then stay in separate
+            // regions without walking into fresh terrain, which a heavy pack generates slower
+            // than bots reach it, on stock as well.
+            swarm.setWalking(!"false".equals(System.getProperty("bench.walk")));
             swarm.enableBlockWork();
+            ModBlockChurn churn = modBlocks.isEmpty()
+                    ? null
+                    : new ModBlockChurn(runner, swarm.names(), modBlocks, Long.getLong("bench.modBlockPeriodMs", 2000));
+            if (churn != null) churn.start();
 
             runner.beginMeasurement();
             long pollMs = Math.max(1000, Math.min(10_000, duration.toMillis() / 20));
@@ -304,6 +351,11 @@ public final class SwarmBench {
                 runner.safeQuery();
                 if (runner.hasTickStats()) regionMspt.sample(command(runner, "multiforge region list"));
             }
+            if (churn != null) {
+                churn.stop();
+                extra.put("mod_blocks_set", churn.blocksSet());
+                extra.put("mod_blocks_refused", churn.refused());
+            }
             runner.endMeasurement();
             regionMspt.report(extra);
             if (waterMobs > 0) extra.put("water_mobs_end", countWaterMobs(runner));
@@ -313,6 +365,7 @@ public final class SwarmBench {
             extra.put("blocks_placed", swarm.blocksPlaced());
             extra.put("blocks_broken", swarm.blocksBroken());
             extra.put("position_corrections", swarm.corrections());
+            extra.put("bot_packets_dropped", swarm.packetsDropped());
             extra.put("regions", regionCount(runner));
             if (!swarm.disconnects().isEmpty())
                 extra.put("bot_disconnects", swarm.disconnects().toString());

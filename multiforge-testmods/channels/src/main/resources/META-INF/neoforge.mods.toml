@@ -1,0 +1,18 @@
+# Fixture mod for MultiForge's bench swarm runs (multiforge-testmods/README.md).
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "GPL-3.0-only"
+
+[[mods]]
+modId = "mftest_channels"
+version = "${version}"
+displayName = "MultiForge test: channel registry dump"
+description = "Writes the server's payload-channel registrations to multiforge-bench-channels.txt so bench bots can advertise them and pass NeoForge negotiation. Test fixture; not for real servers."
+authors = "MultiForge authors"
+
+[[dependencies.mftest_channels]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1,)"
+ordering = "NONE"
+side = "SERVER"
