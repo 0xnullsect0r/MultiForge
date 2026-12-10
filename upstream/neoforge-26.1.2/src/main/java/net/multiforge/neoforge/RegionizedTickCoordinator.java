@@ -143,11 +143,16 @@ public final class RegionizedTickCoordinator {
         net.multiforge.runtime.chunk.ChunkHolderManager chunks = host.chunkManagerForOrNull(world);
         if (chunks != null) level.mfBucketScheduledTicks(ownerOf(chunks));
         level.mfIndexNavigatingMobs();
+        // Chunks that loaded since this tick's onLoad pass: their block entities tick below.
+        if (level.mfRegionRunsEntities) level.mfLoadFreshBlockEntities();
         try {
             checkOverrun(world, host.driveRegions(world, DISPATCH_DEADLINE_NANOS, pump));
         } finally {
             level.mfEndNavigatingMobsIndex();
         }
+        // Block entities' ticks held back from the workers: modded first ticks, and
+        // every tick of mods with shared tick state (SerialBlockEntities).
+        net.multiforge.neoforge.tick.DeferredBlockEntityTicks.runQueued();
         // Entities no region ticked (outside every region, or moved across a
         // region border mid-tick).
         level.mfTickEntitiesAfterRegions();
