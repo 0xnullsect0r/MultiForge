@@ -309,7 +309,8 @@ public final class BotSwarm implements AutoCloseable {
         public void connected(ConnectedEvent event) {
             if (event.getSession() instanceof TcpSession network && network.getChannel() != null) {
                 ChannelPipeline pipeline = network.getChannel().pipeline();
-                if (pipeline.get("codec") instanceof TcpPacketCodec && !(pipeline.get("codec") instanceof TolerantCodec)) {
+                if (pipeline.get("codec") instanceof TcpPacketCodec
+                        && !(pipeline.get("codec") instanceof TolerantCodec)) {
                     pipeline.replace("codec", "codec", new TolerantCodec(network));
                 }
             }
