@@ -49,7 +49,8 @@ final class RoutingListenerWrapper<T> implements Consumer<T> {
     /** The resolved domain and the {@link RoutingEpoch} it was resolved in. */
     private volatile Resolved resolved;
 
-    private record Resolved(int epoch, DispatchDomainKind domain) {}
+    /** @param deferred the listener's mod is {@link ModSafety#DEFERRED} and it carries no annotation */
+    private record Resolved(int epoch, DispatchDomainKind domain, boolean deferred) {}
 
     RoutingListenerWrapper(Consumer<T> delegate, MetadataEntry metadata, DomainDispatcher dispatcher) {
         this(delegate, metadata, dispatcher, delegate.getClass());
@@ -94,23 +95,41 @@ final class RoutingListenerWrapper<T> implements Consumer<T> {
 
     @Override
     public void accept(T event) {
-        dispatcher.dispatch(event, domain(), metadata.ordering(), () -> delegate.accept(event), listenerClass);
+        Resolved r = current();
+        // A deferred listener posted on a region worker runs after the level's regions,
+        // without the worker waiting (SerialLane#defer refuses off a region worker).
+        if (r.deferred() && SerialLane.defer(() -> delegate.accept(event))) {
+            net.multiforge.runtime.diagnostics.ProbeRegistry.bump("event.dispatch.deferred-listener");
+            return;
+        }
+        dispatcher.dispatch(event, r.domain(), metadata.ordering(), () -> delegate.accept(event), listenerClass);
     }
 
     /** The domain this listener dispatches to now. */
     DispatchDomainKind domain() {
+        return current().domain();
+    }
+
+    private Resolved current() {
         int epoch = RoutingEpoch.current();
         Resolved r = resolved;
         if (r == null || r.epoch() != epoch) {
-            r = new Resolved(epoch, resolve());
+            r = new Resolved(
+                    epoch,
+                    resolve(),
+                    !metadata.explicit() && ModClassifier.safetyOf(listenerClass) == ModSafety.DEFERRED);
             resolved = r;
         }
-        return r.domain();
+        return r;
     }
 
-    /** Whether a region worker posting this listener's event must wait for the serial lane. */
+    /**
+     * Whether a region worker posting this listener's event must wait for the serial lane.
+     * A deferred listener never makes it wait: it is left for the server thread.
+     */
     boolean routesSerial() {
-        return DomainDispatcher.isSerial(domain(), metadata.ordering());
+        Resolved r = current();
+        return !r.deferred() && DomainDispatcher.isSerial(r.domain(), metadata.ordering());
     }
 
     Class<?> eventType() {

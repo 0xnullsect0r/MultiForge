@@ -397,6 +397,58 @@ class DispatchingEventBusTest {
     }
 
     @Test
+    void aDeferredModsListenerIsLeftForTheServerThreadWithoutWaiting() {
+        RecordingDispatchExecutor executor = new RecordingDispatchExecutor();
+        DispatchingEventBus bus = new DispatchingEventBus(BusBuilder.builder().build(), executor);
+        SerialLane.bind(new Thread(() -> {}, "test-lane"));
+        ModClassifier.bind(c -> ModSafety.DEFERRED);
+        try {
+            InstanceListener listener = new InstanceListener(); // serial by default
+            bus.register(listener);
+
+            // On a region worker: left for the server thread, and no hand-off to the lane.
+            OwnerToken.runAs(OwnerToken.forRegion(3L), () -> bus.post(new TestEvent()));
+            assertThat(listener.calls.get()).isZero();
+            assertThat(executor.serial.get()).isZero();
+            assertThat(ProbeRegistry.get("event.dispatch.deferred-listener")).isEqualTo(1);
+            SerialLane.drainDeferred();
+            assertThat(listener.calls.get()).isEqualTo(1);
+
+            // Off a region worker it runs where it is, as a legacy listener would.
+            bus.post(new TestEvent());
+            assertThat(listener.calls.get()).isEqualTo(2);
+            assertThat(ProbeRegistry.get("event.dispatch.deferred-listener")).isEqualTo(1);
+        } finally {
+            ModClassifier.reset();
+            SerialLane.unbind();
+        }
+    }
+
+    @Test
+    void aDeferredModsListenerDoesNotHoldBackTheOthers() {
+        RecordingDispatchExecutor executor = new RecordingDispatchExecutor();
+        DispatchingEventBus bus = new DispatchingEventBus(BusBuilder.builder().build(), executor);
+        SerialLane.bind(new Thread(() -> {}, "test-lane"));
+        try {
+            InstanceListener deferred = new InstanceListener();
+            RegionRoutedListener region = new RegionRoutedListener();
+            ModClassifier.bind(c -> c == InstanceListener.class ? ModSafety.DEFERRED : ModSafety.HYBRID_SAFE);
+            bus.register(deferred);
+            bus.register(region);
+
+            OwnerToken.runAs(OwnerToken.forRegion(3L), () -> bus.post(new TestEvent()));
+            assertThat(region.calls.get()).isEqualTo(1); // ran on the worker, in the post
+            assertThat(deferred.calls.get()).isZero();
+            assertThat(executor.serial.get()).isZero();
+            SerialLane.drainDeferred();
+            assertThat(deferred.calls.get()).isEqualTo(1);
+        } finally {
+            ModClassifier.reset();
+            SerialLane.unbind();
+        }
+    }
+
+    @Test
     void aCancellableEventIsNeverDeferred() {
         RecordingDispatchExecutor executor = new RecordingDispatchExecutor();
         DispatchingEventBus bus = new DispatchingEventBus(BusBuilder.builder().build(), executor);
