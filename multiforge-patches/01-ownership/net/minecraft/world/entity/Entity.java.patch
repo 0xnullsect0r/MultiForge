@@ -1,11 +1,14 @@
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -427,6 +427,11 @@ public abstract class Entity
+@@ -427,6 +427,14 @@ public abstract class Entity
      }
  
      public void remove(Entity.RemovalReason reason) {
-+        // MultiForge (multiforge-patches/01-ownership/): see Level.setBlock.
-+        if (!net.multiforge.neoforge.OwnershipGuard.canMutateAt("Entity.remove", this.level(), this.blockPosition())) {
++        // MultiForge (multiforge-patches/01-ownership/): see Level.setBlock. An entity in no
++        // level's entity storage (one worldgen or a spawn check built and then discards) has
++        // no shared state to change: it is removed in place, as on stock.
++        if (this.levelCallback != EntityInLevelCallback.NULL
++                && !net.multiforge.neoforge.OwnershipGuard.canMutateAt("Entity.remove", this.level(), this.blockPosition())) {
 +            net.multiforge.neoforge.OwnershipGuard.rerouteEntityRemove(this, reason);
 +            return;
 +        }

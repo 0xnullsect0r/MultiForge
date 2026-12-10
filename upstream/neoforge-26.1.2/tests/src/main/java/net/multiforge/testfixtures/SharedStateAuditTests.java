@@ -86,6 +86,36 @@ public class SharedStateAuditTests {
         });
     }
 
+    /**
+     * ATM 11 worldgen discarded entities a structure built on {@code Worker-Main}; each
+     * removal was rerouted (and warned about) though the entity was in no level, so it
+     * stayed un-removed until the server thread got to it.
+     */
+    @GameTest(template = TestsMod.TEMPLATE_3x3, timeoutTicks = 100)
+    @TestHolder(description = "An entity in no level's storage, discarded on a background thread, is removed at once, as on stock.")
+    static void untrackedEntityDiscardedOffThreadIsRemovedInPlace(final DynamicTest test) {
+        test.onGameTest(helper -> {
+            ServerLevel level = helper.getLevel();
+            BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+            AtomicReference<String> outcome = new AtomicReference<>();
+            helper.startSequence()
+                    .thenExecute(() -> {
+                        net.minecraft.world.entity.Entity pig = net.minecraft.world.entity.EntityType.PIG.create(
+                                level, net.minecraft.world.entity.EntitySpawnReason.STRUCTURE);
+                        helper.assertTrue(pig != null, "could not create a pig");
+                        pig.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
+                        new net.minecraft.util.thread.ConsecutiveExecutor(
+                                java.util.concurrent.ForkJoinPool.commonPool(), "multiforge-untracked-remove-test").schedule(() -> {
+                                    pig.discard();
+                                    outcome.set(pig.isRemoved() ? "ok" : "the discard was deferred");
+                                });
+                    })
+                    .thenWaitUntil(() -> helper.assertTrue(outcome.get() != null, "the background task has not run"))
+                    .thenExecute(() -> helper.assertTrue("ok".equals(outcome.get()), outcome.get()))
+                    .thenSucceed();
+        });
+    }
+
     private static void onWorker(MultiThreadedSchedulerHost host, ServerLevel level, BlockPos pos, Runnable task) {
         host.taskQueue().queueChunkTask(level.mfWorldRef(), pos.getX() >> 4, pos.getZ() >> 4, task);
     }
