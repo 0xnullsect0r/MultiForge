@@ -1,5 +1,50 @@
 # CHANGELOG
 
+## mc26.1.2-v2.0.0-alpha.5 — Minecraft 26.1.2
+
+**Still alpha. Not for important worlds.** Use it only on a world you can lose.
+Loading a 1.21.1 world in 26.1.2 upgrades it permanently. Needs Java 25 and a
+pinned release (`MF_VERSION=mc26.1.2-v2.0.0-alpha.5`): `latest` stays on the
+1.21.1 line, and this prerelease is never offered to 1.21.1 servers.
+
+Install into a new, empty server directory:
+
+```
+curl -fsSL https://github.com/0xnullsect0r/MultiForge/releases/download/mc26.1.2-v2.0.0-alpha.5/multiforge-update.sh | MF_VERSION=mc26.1.2-v2.0.0-alpha.5 JAVA_HOME=/path/to/jdk-25 sh
+```
+
+### What changed since alpha.4
+
+- **Packs with Mo' Red (ATM 11) tick much faster under block changes.** alpha.4 ran Ex
+  Machina's listeners on the serial lane, so every block change on a region
+  worker waited for the server thread; under a 12-region ATM 11 swarm that was
+  half of all serial-lane traffic. A new mod classification, `deferred`
+  (`config/multiforge-mods.toml` or a mod's `multiforge_safety` property), runs
+  such listeners on the server thread after the level's regions without making
+  the worker wait. It is for listeners that only record what happened and never
+  cancel an event or set its result; Ex Machina is now `deferred` by default.
+  Same workload: mean tick 36.5 → 19.7 ms, p99 75.6 → 25.4 ms, serial-lane
+  hand-offs 639k → 176k, region overruns 6 → 0 (#152).
+- **Entities discarded during world generation are removed in place**, as on
+  stock, instead of being handed to the server thread with an
+  `[Entity.remove] off-thread mutation attempt` warning (#145).
+- **Bench:** `-PmodBlocks=true` keeps a modpack's own blocks appearing around
+  the swarm's bots so the pack's block entities tick in many regions, and
+  `-Pwalk=false` keeps far-apart bots in separate regions (#151).
+
+### What has been tested
+
+- All 283 required GameTests pass, with every region on a worker, in hybrid
+  and in strict mode.
+- ATM 11 0.16.0-beta, 12 bots in 12 separate regions, a random modded block
+  set beside every bot each second (6,167 in ten minutes): no crash, no
+  ownership violation, no region overrun, 19.7 ms mean tick.
+
+### What has not been tested
+
+- Real players on any modpack, long runs, and worlds with real history.
+- Upgrading a world from 1.21.1. Do not do this with an alpha.
+
 ## mc26.1.2-v2.0.0-alpha.4 — Minecraft 26.1.2
 
 **Still alpha. Not for important worlds.** Use it only on a world you can lose.
