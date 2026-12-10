@@ -1,5 +1,23 @@
 # CHANGELOG
 
+## v1.14.0 - NeoForge 21.1.268: All the Mods 10 8.7 runs
+
+**Upgrade if you want All the Mods 10 8.7**, or any mod that needs NeoForge
+21.1.265 or newer. MultiForge now reports `21.1.268-multiforge-1.14.0`.
+
+- **Rebased onto NeoForge 21.1.268**, the newest 1.21.1 release and the one
+  ATM10 8.7's server files ship. On 21.1.251, Curios 9.6.1 and Compact Machines
+  7.0.89 refused to load. All 468 mods of ATM10 8.7 now load and the server
+  ticks like stock 21.1.268 on the same pack (#155).
+- **Upstream fixes now included:** NeoForge's network hardening (split-packet
+  size checks, limits on setup payloads and channel ids), the negotiation error
+  message fix, attachment initial sync, the spin-attack `onLeftClickEntity`
+  stack fix, and the new `EnchantedBlockLootEvent`, `EnchantedEntityLootEvent`
+  and `GetEquipmentDropChanceEvent` (their listeners run on the serial lane when
+  posted from a region).
+- The vanilla-parity gate matches stock 21.1.268 at 1 and 4 workers, and all
+  240 required GameTests pass in hybrid and strict mode.
+
 ## v1.13.2 - Ex Machina listeners and worldgen entity removal
 
 **Upgrade if your modpack has Mo' Red (Ex Machina).** Otherwise optional.
