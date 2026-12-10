@@ -37,16 +37,21 @@ import java.util.zip.ZipFile;
  * blocks) a few blocks away, in one of
  * {@link #SLOTS} spots that are reused in turn, so a bot keeps a handful of machines
  * near it instead of littering the world. Blocks come from the {@code blockstates}
- * assets of the pack's jars, minus a few that would end the run on any server
- * (explosives, portals, spawners, command blocks) or that only exist for a mod's own tests
- * ({@code sfm:test_barrel_tank} throws whenever its block entity is created), and blocks that
- * crash stock NeoForge when set without their item data ({@code evilcraft:display_stand}). {@code setblock} runs on the server
- * thread like any command; the block entities then tick in their region.
+ * assets of the pack's jars, and only those a player could place: ones with an item model
+ * of the same id. Technical blocks (multiblock parts, wrapped or test blocks) have none,
+ * and set bare they crash stock NeoForge too: {@code copycats:wrapped_copycat} and {@code
+ * sfm:test_barrel_tank} build a block entity that rejects its own block. Also left out:
+ * blocks that would end the run on any server (explosives, portals, spawners, command
+ * blocks) and {@code evilcraft:display_stand}, whose tick crashes stock NeoForge when it is
+ * set without its item data. {@code setblock} runs on the server thread like any command;
+ * the block entities then tick in their region.
  */
 final class ModBlockChurn {
     static final int SLOTS = 4;
     private static final Pattern BLOCKSTATE =
             Pattern.compile("assets/([a-z0-9_.-]+)/blockstates/([a-z0-9_./-]+)\\.json");
+    private static final Pattern ITEM_MODEL =
+            Pattern.compile("assets/([a-z0-9_.-]+)/(?:models/item|items)/([a-z0-9_./-]+)\\.json");
     private static final Pattern UNSAFE = Pattern.compile(
             ".*(tnt|bomb|nuke|explosive|charge|portal|spawner|command|reactor|meltdown|antimatter|test_|debug|evilcraft:display_stand).*");
 
@@ -73,13 +78,19 @@ final class ModBlockChurn {
         this.periodMs = periodMs;
     }
 
-    /** Block ids ({@code namespace:path}) of every non-Vanilla blockstate in the jars of {@code modsDir}. */
+    /**
+     * Block ids ({@code namespace:path}) of every non-Vanilla blockstate in the jars of {@code
+     * modsDir} that also has an item model (see the class doc).
+     */
     static List<String> scan(Path modsDir) throws IOException {
         TreeSet<String> ids = new TreeSet<>();
+        java.util.Set<String> items = new java.util.HashSet<>();
         try (Stream<Path> jars = Files.list(modsDir)) {
             for (Path jar : jars.filter(p -> p.toString().endsWith(".jar")).toList()) {
                 try (ZipFile zip = new ZipFile(jar.toFile())) {
                     zip.stream().forEach(entry -> {
+                        Matcher item = ITEM_MODEL.matcher(entry.getName());
+                        if (item.matches()) items.add(item.group(1) + ":" + item.group(2));
                         Matcher m = BLOCKSTATE.matcher(entry.getName());
                         if (!m.matches() || m.group(1).equals("minecraft")) return;
                         String id = m.group(1) + ":" + m.group(2);
@@ -90,6 +101,9 @@ final class ModBlockChurn {
                 }
             }
         }
+        // Item models can live in another jar than the blockstate (a mod split in parts),
+        // so the filter runs once every jar was read.
+        ids.retainAll(items);
         return new ArrayList<>(ids);
     }
 
