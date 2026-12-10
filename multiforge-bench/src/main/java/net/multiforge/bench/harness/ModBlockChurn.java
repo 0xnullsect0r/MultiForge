@@ -38,15 +38,16 @@ import java.util.zip.ZipFile;
  * {@link #SLOTS} spots that are reused in turn, so a bot keeps a handful of machines
  * near it instead of littering the world. Blocks come from the {@code blockstates}
  * assets of the pack's jars, minus a few that would end the run on any server
- * (explosives, portals, spawners, command blocks). {@code setblock} runs on the server
+ * (explosives, portals, spawners, command blocks) or that only exist for a mod's own tests
+ * ({@code sfm:test_barrel_tank} throws whenever its block entity is created). {@code setblock} runs on the server
  * thread like any command; the block entities then tick in their region.
  */
 final class ModBlockChurn {
     static final int SLOTS = 4;
     private static final Pattern BLOCKSTATE =
             Pattern.compile("assets/([a-z0-9_.-]+)/blockstates/([a-z0-9_./-]+)\\.json");
-    private static final Pattern UNSAFE =
-            Pattern.compile(".*(tnt|bomb|nuke|explosive|charge|portal|spawner|command|reactor|meltdown|antimatter).*");
+    private static final Pattern UNSAFE = Pattern.compile(
+            ".*(tnt|bomb|nuke|explosive|charge|portal|spawner|command|reactor|meltdown|antimatter|test_|debug).*");
 
     private final HeadlessServerRunner runner;
     private final List<String> bots;
