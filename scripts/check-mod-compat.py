@@ -67,7 +67,7 @@ def requirements(path):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--base", default="21.1.251", help="NeoForge version MultiForge reports (default: 21.1.251)")
+    ap.add_argument("--base", default="21.1.268", help="NeoForge version MultiForge reports (default: 21.1.268)")
     ap.add_argument("jars", nargs="+")
     args = ap.parse_args()
 

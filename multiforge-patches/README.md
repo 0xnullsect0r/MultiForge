@@ -29,7 +29,7 @@ Empty groups keep a `.gitkeep` so the numbering stays stable.
 ## Building
 
 The patches apply to the flat NeoForge tree committed at
-`upstream/neoforge-1.21.1/` (NeoForge 21.1.251; see
+`upstream/neoforge-1.21.1/` (NeoForge 21.1.268; see
 `docs/compatibility.md` §5). From the repository root:
 
 ```

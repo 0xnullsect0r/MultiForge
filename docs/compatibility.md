@@ -6,7 +6,7 @@ What runs on MultiForge today, what does not, and why.
 
 ## 1. The short version
 
-MultiForge is a fork of **NeoForge 21.1.251**, the latest 1.21.1 release (NeoForge's `1.21.1` branch at `6c69a6559`). It reports `21.1.251-multiforge-<version>` as its `neoforge` version, and every mod's `neoforge` dependency range is checked against that.
+MultiForge is a fork of **NeoForge 21.1.268**, the latest 1.21.1 release (NeoForge's `1.21.1` branch at `2ffbdab6d`). It reports `21.1.268-multiforge-<version>` as its `neoforge` version, and every mod's `neoforge` dependency range is checked against that.
 
 Through v1.5.x the fork was based on 21.1.1, the first 1.21.1 release, and refused any mod needing a newer NeoForge — 117 of ATM10's 192 mods. The rebase removed that limit: every 1.21.1 mod requirement seen so far (ATM10's highest is 21.1.233) is below the base.
 
@@ -150,9 +150,9 @@ on purpose because the original was a data race between regions
 A mod whose mixin targets one of them fails to apply that mixin. Report it
 against MultiForge with the mixin name.
 
-### `Mod X requires neoforge <n> or above / Currently, neoforge is 21.1.251-multiforge-…`
+### `Mod X requires neoforge <n> or above / Currently, neoforge is 21.1.268-multiforge-…`
 
-The mod needs a NeoForge newer than 21.1.251, i.e. newer than any 1.21.1 release at the time of the rebase. Stock NeoForge 21.1.251 refuses it too. Rebase MultiForge onto the newer release (§5).
+The mod needs a NeoForge newer than 21.1.268, i.e. newer than any 1.21.1 release at the time of the rebase. Stock NeoForge 21.1.268 refuses it too. Rebase MultiForge onto the newer release (§5).
 
 ### `Currently, neoforge is 1.21.1-v1.5.0.0-beta`
 
@@ -172,7 +172,7 @@ You have a drop-in replacement ZIP from **v1.4.1 or earlier**. That archive ship
 
 ### `NoSuchMethodError` on a NeoForge class at mod construction
 
-The mod calls a NeoForge API that does not exist in 21.1.251. It slipped past the dependency check because the mod either declares no `neoforge` range or declares one lower than what it actually uses. Identical on stock NeoForge 21.1.251; not a MultiForge issue.
+The mod calls a NeoForge API that does not exist in 21.1.268. It slipped past the dependency check because the mod either declares no `neoforge` range or declares one lower than what it actually uses. Identical on stock NeoForge 21.1.251; not a MultiForge issue.
 
 ### `Error loading class: net/minecraft/client/...` at mixin apply, on a dedicated server
 
@@ -224,10 +224,12 @@ That file is not a valid jar. Usually a truncated download or a placeholder. Not
 
 `upstream/neoforge-1.21.1` is a flat copy of NeoForge's `1.21.1` branch plus MultiForge's fork-side files. Moving it to a newer NeoForge commit:
 
-1. **Three-way merge the tree.** Clone NeoForge, branch from the current base commit (`6c69a6559`, recorded in `gradle.properties`), replace the tree with `upstream/neoforge-1.21.1`, commit, and `git merge` the newer commit. Only files MultiForge edits can conflict: `gradle.properties`, `build.gradle`, `settings.gradle`, `projects/neoforge/build.gradle`, `tests/build.gradle`, `ServerLifecycleHooks.java`, `NeoForge.java`, `NeoForgeMod.java`. Copy the merged tree back.
+1. **Three-way merge the tree.** Clone NeoForge, branch from the current base commit (`2ffbdab6d`, recorded in `gradle.properties`), replace the tree with `upstream/neoforge-1.21.1`, commit, and `git merge` the newer commit. Only files MultiForge edits can conflict: `gradle.properties`, `build.gradle`, `settings.gradle`, `projects/neoforge/build.gradle`, `tests/build.gradle`, `ServerLifecycleHooks.java`, `NeoForge.java`, `NeoForgeMod.java`. Copy the merged tree back.
 2. **Set `neoforge_base_version`** in `upstream/neoforge-1.21.1/gradle.properties` and `neoForgeVersion` in the root `gradle.properties` to the new release. Check that `src/main/java/net/neoforged` matches the published `neoforge-<V>-sources.jar` apart from the files MultiForge edits there (`git log -- upstream/neoforge-1.21.1/src/main/java/net/neoforged` lists them).
 3. **Re-fit the MultiForge patches.** Run `./gradlew setup` in the fork. Then, in the `scripts/mf-patches.py` work repo (`build/mf-patches/work`), commit the new pristine sources of every tracked file as a new base. Rebase the group commits onto it with `git rebase --onto <new-base> <old-base> master`, and resolve conflicts group by group. Rename the new base commit to `pristine` and run `scripts/mf-patches.py export`.
 4. **Review what upstream changed in the patched files** for new shared state that region workers can reach. The 21.1.251 rebase found one: `ChunkMap.getPlayersWatching` read `entityMap` without its lock.
 5. **Verify**: `:neoforge:compileJava immaculateCheck licenseCheck`, `:tests:runGameTestServer`, then an installer-built server with the §2.1 mod sample.
+
+The 21.1.251 → 21.1.268 rebase (17 upstream commits: network hardening for split packets, setup payloads and channel ids; enchanted-loot and equipment-drop-chance events; FML 4.0.45, Mixin 0.16.4, MixinExtras 0.5.5; the fork's own Gradle 9.8.1) took one conflict in the tree (`tests/build.gradle`) and none in MultiForge's patch set. The three new events fire during loot and drop evaluation, which can run on a region worker; their listeners default to the serial lane.
 
 The 21.1.1 → 21.1.251 rebase took one conflict in MultiForge's patch set (`Level.tickBlockEntities`, where upstream added an `onLoad` guard) and three in the tree (the build files and `ServerLifecycleHooks`). NeoForge also moved from NeoGradle to its in-repo NeoDev build between those releases; the fork's build hooks (`multiforge-patches.gradle`, runtime dependency, JarJar embedding) were ported onto it.
