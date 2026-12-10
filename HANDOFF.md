@@ -164,6 +164,30 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   `EnderManAngerEvent` (1.5M), `EntityConstructing` (845k), Curios (819k).
 - Dependabot #158 (awaitility 4.4.0, test-only) merged.
 
+## ATM10 8.7 soak on v1.14.0 (2026-12-10)
+- **A clean hour.** `/tmp/run-atm10-soak.sh` shape: `:multiforge-bench:swarm -Pplayers=16
+  -Pticks=72000 -Pspread=3500 -PrenderDistance=6 -PrconTimeout=240 -PmaxTickTime=-1 -PmodBlocks=true
+  -PmodBlockPeriodMs=1000 -Pwalk=false -PmodpackDir=~/mf-packs/atm10-8.7 -PextraJvmArgs=-Xmx20G`
+  with `-Pinstaller` = the v1.14.0 release installer. Run 5: 16/16 bots connected all hour, 17 regions,
+  28,394 modded blocks churned, 0 ownership violations, 0 limbo, clean stop; 15.0 TPS over the last
+  10 minutes (60 ms mean), 136 region overruns.
+- **Four earlier runs stopped on mod bugs the churn exposed, none MultiForge's**, each reproduced on
+  stock 21.1.268 with `:multiforge-bench:console -Pserver=stock -PmodpackDir=…` (#162) or Vanilla's own
+  `validateBlockState`: EvilCraft display stand NPE (bare stand ticks), Copycats `wrapped_copycat`
+  and SFM test block (block entity rejects its own block), Draconic chaos crystal leaving its block
+  entity under a Reliquary pedestal (ClassCastException). The churn now uses only blocks with an item
+  model, clears each slot to air first, and skips those blocks (#164, #166; 26.1: #165, #167).
+  `-PmaxTickTime=-1` (#161) keeps the watchdog from killing soaks during bot placement, where a
+  `/tp` into fresh ATM10 terrain generates synchronously for >60 s (stock too).
+- **Perf follow-up:** XyCraft's `ItemEntityTickEvent` is already *deferred* on this line (27.7M
+  deferred posts/hour; the `event.dispatch.serial.*` probes count them again when they run on the
+  lane, so read `event.dispatch.deferred*` too). Real worker waits: 5.2M hand-offs/hour, led by
+  `EnderManAngerEvent` (BWG, Undergarden, Occultism, Curios listeners; Undergarden's sets targets on
+  nearby endermen, so it cannot go to the region as is), `EntityConstructing` (Curios,
+  PneumaticCraft). TPS fell from ~19 (10-min run) to 15 over the hour; next step is a spark profile
+  saved locally (`spark profiler start … --save-to-file`, no upload) during a soak to split server
+  thread time between deferred posts, the bench's ~32 RCON commands/s, and region overruns.
+
 ## Open work (in rough priority)
 1. **In-game check** on the live ATM10 server (needs a player): Pollen Sieve into an Advanced
    Beehive, and Mekanism multiblocks forming and running. Moving the live server to ATM10 8.7 on
