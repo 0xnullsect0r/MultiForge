@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/monster/Silverfish.java
++++ b/net/minecraft/world/entity/monster/Silverfish.java
+@@ -81,6 +81,7 @@ public class Silverfish extends Monster {
+ 
+     @Override
+     public boolean hurt(DamageSource p_33527_, float p_33528_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_33527_, p_33528_); // MultiForge: entity in another region
+         if (this.isInvulnerableTo(p_33527_)) {
+             return false;
+         } else {

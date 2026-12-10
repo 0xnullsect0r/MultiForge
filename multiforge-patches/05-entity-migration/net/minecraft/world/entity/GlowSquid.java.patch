@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/GlowSquid.java
++++ b/net/minecraft/world/entity/GlowSquid.java
+@@ -79,6 +79,7 @@ public class GlowSquid extends Squid {
+ 
+     @Override
+     public boolean hurt(DamageSource p_147114_, float p_147115_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_147114_, p_147115_); // MultiForge: entity in another region
+         boolean flag = super.hurt(p_147114_, p_147115_);
+         if (flag) {
+             this.setDarkTicks(100);

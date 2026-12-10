@@ -69,7 +69,7 @@
          Predicate<Holder<PoiType>> p_217984_, Predicate<BlockPos> p_217985_, BlockPos p_217986_, int p_217987_, PoiManager.Occupancy p_217988_
      ) {
          return this.getInRange(p_217984_, p_217986_, p_217987_, p_217988_)
-@@ -116,26 +122,26 @@ public class PoiManager extends SectionStorage<PoiSection> {
+@@ -116,26 +122,27 @@ public class PoiManager extends SectionStorage<PoiSection> {
              .map(p_217990_ -> Pair.of(p_217990_.getPoiType(), p_217990_.getPos()));
      }
  
@@ -81,8 +81,8 @@
              .sorted(Comparator.comparingDouble(p_217915_ -> p_217915_.getSecond().distSqr(p_217997_)));
      }
  
--    public Optional<BlockPos> find(
-+    public synchronized Optional<BlockPos> find(
++    // MultiForge (docs/design/shared-state-audit.md): getInRange takes the monitor and materializes; the caller's filter may wait on a chunk, so it runs outside.
+     public Optional<BlockPos> find(
          Predicate<Holder<PoiType>> p_27187_, Predicate<BlockPos> p_27188_, BlockPos p_27189_, int p_27190_, PoiManager.Occupancy p_27191_
      ) {
          return this.findAll(p_27187_, p_27188_, p_27189_, p_27190_, p_27191_).findFirst();
@@ -100,16 +100,15 @@
          Predicate<Holder<PoiType>> p_218003_, BlockPos p_218004_, int p_218005_, PoiManager.Occupancy p_218006_
      ) {
          return this.getInRange(p_218003_, p_218004_, p_218005_, p_218006_)
-@@ -143,7 +149,7 @@ public class PoiManager extends SectionStorage<PoiSection> {
+@@ -143,6 +150,7 @@ public class PoiManager extends SectionStorage<PoiSection> {
              .map(p_217959_ -> Pair.of(p_217959_.getPoiType(), p_217959_.getPos()));
      }
  
--    public Optional<BlockPos> findClosest(
-+    public synchronized Optional<BlockPos> findClosest(
++    // MultiForge (docs/design/shared-state-audit.md): getInRange takes the monitor and materializes; the caller's filter may wait on a chunk, so it runs outside.
+     public Optional<BlockPos> findClosest(
          Predicate<Holder<PoiType>> p_148659_, Predicate<BlockPos> p_148660_, BlockPos p_148661_, int p_148662_, PoiManager.Occupancy p_148663_
      ) {
-         return this.getInRange(p_148659_, p_148661_, p_148662_, p_148663_)
-@@ -152,7 +158,7 @@ public class PoiManager extends SectionStorage<PoiSection> {
+@@ -152,7 +160,7 @@ public class PoiManager extends SectionStorage<PoiSection> {
              .min(Comparator.comparingDouble(p_217918_ -> p_217918_.distSqr(p_148661_)));
      }
  
@@ -118,16 +117,15 @@
          return this.getInRange(p_217947_, p_217949_, p_217950_, PoiManager.Occupancy.HAS_SPACE)
              .filter(p_217934_ -> p_217948_.test(p_217934_.getPoiType(), p_217934_.getPos()))
              .findFirst()
-@@ -162,7 +168,7 @@ public class PoiManager extends SectionStorage<PoiSection> {
+@@ -162,6 +170,7 @@ public class PoiManager extends SectionStorage<PoiSection> {
              });
      }
  
--    public Optional<BlockPos> getRandom(
-+    public synchronized Optional<BlockPos> getRandom(
++    // MultiForge (docs/design/shared-state-audit.md): getInRange takes the monitor and materializes; the caller's filter may wait on a chunk, so it runs outside.
+     public Optional<BlockPos> getRandom(
          Predicate<Holder<PoiType>> p_217952_,
          Predicate<BlockPos> p_217953_,
-         PoiManager.Occupancy p_217954_,
-@@ -174,27 +180,27 @@ public class PoiManager extends SectionStorage<PoiSection> {
+@@ -174,27 +183,27 @@ public class PoiManager extends SectionStorage<PoiSection> {
          return list.stream().filter(p_217945_ -> p_217953_.test(p_217945_.getPos())).findFirst().map(PoiRecord::getPos);
      }
  
@@ -160,7 +158,7 @@
          this.distanceTracker.runAllUpdates();
          return this.distanceTracker.getLevel(p_27099_.asLong());
      }
-@@ -210,23 +216,23 @@ public class PoiManager extends SectionStorage<PoiSection> {
+@@ -210,23 +219,23 @@ public class PoiManager extends SectionStorage<PoiSection> {
      }
  
      @Override
@@ -188,7 +186,7 @@
          Util.ifElse(this.getOrLoad(p_281731_.asLong()), p_217898_ -> p_217898_.refresh(p_217967_ -> {
                  if (mayHavePoi(p_281893_)) {
                      this.updateFromSection(p_281893_, p_281731_, p_217967_);
-@@ -258,14 +264,25 @@ public class PoiManager extends SectionStorage<PoiSection> {
+@@ -258,14 +267,25 @@ public class PoiManager extends SectionStorage<PoiSection> {
      }
  
      public void ensureLoadedAndValid(LevelReader p_27057_, BlockPos p_27058_, int p_27059_) {
@@ -222,7 +220,7 @@
      }
  
      final class DistanceTracker extends SectionTracker {
-@@ -315,4 +332,19 @@ public class PoiManager extends SectionStorage<PoiSection> {
+@@ -315,4 +335,19 @@ public class PoiManager extends SectionStorage<PoiSection> {
              return this.test;
          }
      }

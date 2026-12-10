@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/projectile/Fireball.java
++++ b/net/minecraft/world/entity/projectile/Fireball.java
+@@ -73,6 +73,7 @@ public abstract class Fireball extends AbstractHurtingProjectile implements Item
+ 
+     @Override
+     public boolean hurt(DamageSource p_352271_, float p_352234_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_352271_, p_352234_); // MultiForge: entity in another region
+         return false;
+     }
+ }

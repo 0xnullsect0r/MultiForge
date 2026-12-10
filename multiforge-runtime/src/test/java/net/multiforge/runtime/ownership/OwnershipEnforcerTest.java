@@ -49,11 +49,22 @@ class OwnershipEnforcerTest {
     }
 
     @Test
-    void globalDomainPassesThrough() {
+    void globalDomainOnTheTickThreadPassesThrough() {
+        OwnershipEnforcer.bindTickThread(Thread.currentThread());
         OwnerToken.runAs(OwnerToken.GLOBAL, () -> {
             assertThat(OwnershipEnforcer.canMutate("Level.setBlock")).isTrue();
         });
         assertThat(ProbeRegistry.get("Level.setBlock:off-thread")).isZero();
+    }
+
+    @Test
+    void globalDomainOnABackgroundThreadMayNotMutate() {
+        // Vanilla's worldgen, light and IO mailbox tasks carry GLOBAL on Worker-Main threads.
+        OwnershipEnforcer.bindTickThread(new Thread(() -> {}));
+        OwnerToken.runAs(OwnerToken.GLOBAL, () -> {
+            assertThat(OwnershipEnforcer.canMutate("Level.setBlock")).isFalse();
+        });
+        assertThat(ProbeRegistry.get("Level.setBlock:off-thread")).isEqualTo(1L);
     }
 
     @Test

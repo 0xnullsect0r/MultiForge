@@ -1,6 +1,26 @@
 --- a/net/minecraft/world/level/chunk/LevelChunk.java
 +++ b/net/minecraft/world/level/chunk/LevelChunk.java
-@@ -355,6 +355,19 @@ public class LevelChunk extends ChunkAccess implements net.neoforged.neoforge.at
+@@ -279,7 +279,7 @@ public class LevelChunk extends ChunkAccess implements net.neoforged.neoforge.at
+                 if (!levelchunksection.getBlockState(j, k, l).is(block)) {
+                     return null;
+                 } else {
+-                    if (!this.level.isClientSide && !this.level.captureBlockSnapshots) {
++                    if (!this.level.isClientSide && !this.level.mfCapturingBlocks()) {
+                         p_62866_.onPlace(this.level, p_62865_, blockstate, p_62867_);
+                     }
+ 
+@@ -328,6 +328,10 @@ public class LevelChunk extends ChunkAccess implements net.neoforged.neoforge.at
+     @Nullable
+     public BlockEntity getBlockEntity(BlockPos p_62868_, LevelChunk.EntityCreationType p_62869_) {
+         BlockEntity blockentity = this.blockEntities.get(p_62868_);
++        // MultiForge (docs/design/shared-state-audit.md): another region only reads. Removing, promoting or creating is the owner's.
++        if (net.multiforge.neoforge.OwnershipGuard.isForeignRead(this.level, p_62868_)) {
++            return blockentity != null && !blockentity.isRemoved() ? blockentity : null;
++        }
+         if (blockentity != null && blockentity.isRemoved()) {
+             blockEntities.remove(p_62868_);
+             blockentity = null;
+@@ -355,6 +359,19 @@ public class LevelChunk extends ChunkAccess implements net.neoforged.neoforge.at
      }
  
      public void addAndRegisterBlockEntity(BlockEntity p_156391_) {
@@ -20,7 +40,7 @@
          this.setBlockEntity(p_156391_);
          if (this.isInLevel()) {
              if (this.level instanceof ServerLevel serverlevel) {
-@@ -808,4 +821,18 @@ public class LevelChunk extends ChunkAccess implements net.neoforged.neoforge.at
+@@ -808,4 +825,18 @@ public class LevelChunk extends ChunkAccess implements net.neoforged.neoforge.at
              return this.ticker + " <wrapped>";
          }
      }

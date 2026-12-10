@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/animal/axolotl/Axolotl.java
++++ b/net/minecraft/world/entity/animal/axolotl/Axolotl.java
+@@ -311,6 +311,7 @@ public class Axolotl extends Animal implements LerpingModel, VariantHolder<Axolo
+ 
+     @Override
+     public boolean hurt(DamageSource p_149115_, float p_149116_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_149115_, p_149116_); // MultiForge: entity in another region
+         float f = this.getHealth();
+         if (!this.level().isClientSide
+             && !this.isNoAi()

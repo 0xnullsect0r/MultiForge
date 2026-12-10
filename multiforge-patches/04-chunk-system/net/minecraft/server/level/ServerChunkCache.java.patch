@@ -147,3 +147,26 @@
          this.distanceManager.removeRegionTicket(p_8439_, p_8440_, p_8441_, p_8442_, forceTicks);
      }
  
+@@ -630,6 +698,11 @@ public class ServerChunkCache extends ChunkSource implements net.neoforged.neofo
+     }
+ 
+     public void move(ServerPlayer p_8386_) {
++        // MultiForge (docs/design/shared-state-audit.md): a spectator's tick lands here on a worker; this writes tickets, player
++        // distance maps and tracker sets that other regions read.
++        if (net.multiforge.runtime.region.RegionPhase.deferUntilWorkersStop(ServerChunkCache.MfLambdas.move(this, p_8386_), "player.chunk-move.deferred")) {
++            return;
++        }
+         if (!p_8386_.isRemoved()) {
+             this.chunkMap.move(p_8386_);
+         }
+@@ -754,6 +827,10 @@ public class ServerChunkCache extends ChunkSource implements net.neoforged.neofo
+     static final class MfLambdas {
+         private MfLambdas() {}
+ 
++        static net.multiforge.runtime.region.RegionPhase.Deferred move(ServerChunkCache cache, ServerPlayer player) {
++            return () -> cache.move(player);
++        }
++
+         static Runnable runChunkTick(ServerChunkCache cache, MfChunkTick entry, NaturalSpawner.SpawnState spawnState) {
+             return () -> cache.mfRunChunkTick(entry, spawnState);
+         }

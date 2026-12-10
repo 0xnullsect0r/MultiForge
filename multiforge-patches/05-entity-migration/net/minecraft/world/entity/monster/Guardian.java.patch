@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/monster/Guardian.java
++++ b/net/minecraft/world/entity/monster/Guardian.java
+@@ -319,6 +319,7 @@ public class Guardian extends Monster {
+ 
+     @Override
+     public boolean hurt(DamageSource p_32820_, float p_32821_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_32820_, p_32821_); // MultiForge: entity in another region
+         if (this.level().isClientSide) {
+             return false;
+         } else {

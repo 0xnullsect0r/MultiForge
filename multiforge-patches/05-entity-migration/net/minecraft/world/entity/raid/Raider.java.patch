@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/raid/Raider.java
++++ b/net/minecraft/world/entity/raid/Raider.java
+@@ -250,6 +250,7 @@ public abstract class Raider extends PatrollingMonster {
+ 
+     @Override
+     public boolean hurt(DamageSource p_37849_, float p_37850_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_37849_, p_37850_); // MultiForge: entity in another region
+         if (this.hasActiveRaid()) {
+             this.getCurrentRaid().updateBossbar();
+         }

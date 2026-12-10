@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/decoration/ItemFrame.java
++++ b/net/minecraft/world/entity/decoration/ItemFrame.java
+@@ -132,6 +132,7 @@ public class ItemFrame extends HangingEntity {
+ 
+     @Override
+     public boolean hurt(DamageSource p_31776_, float p_31777_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_31776_, p_31777_); // MultiForge: entity in another region
+         if (this.fixed) {
+             return !p_31776_.is(DamageTypeTags.BYPASSES_INVULNERABILITY) && !p_31776_.isCreativePlayer() ? false : super.hurt(p_31776_, p_31777_);
+         } else if (this.isInvulnerableTo(p_31776_)) {

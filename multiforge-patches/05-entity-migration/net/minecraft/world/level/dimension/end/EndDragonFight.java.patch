@@ -1,0 +1,23 @@
+--- a/net/minecraft/world/level/dimension/end/EndDragonFight.java
++++ b/net/minecraft/world/level/dimension/end/EndDragonFight.java
+@@ -457,7 +457,20 @@ public class EndDragonFight {
+         return this.crystalsAlive;
+     }
+ 
++    static final class MfLambdas {
++        private MfLambdas() {}
++
++        static net.multiforge.runtime.region.RegionPhase.Deferred crystalDestroyed(EndDragonFight fight, EndCrystal crystal, DamageSource source) {
++            return () -> fight.onCrystalDestroyed(crystal, source);
++        }
++    }
++
+     public void onCrystalDestroyed(EndCrystal p_64083_, DamageSource p_64084_) {
++        // MultiForge (docs/design/shared-state-audit.md): the crystal's region may not be the dragon's; the fight is shared.
++        if (net.multiforge.runtime.region.RegionPhase.deferUntilWorkersStop(
++                EndDragonFight.MfLambdas.crystalDestroyed(this, p_64083_, p_64084_), "dragon.crystal.deferred")) {
++            return;
++        }
+         if (this.respawnStage != null && this.respawnCrystals.contains(p_64083_)) {
+             LOGGER.debug("Aborting respawn sequence");
+             this.respawnStage = null;

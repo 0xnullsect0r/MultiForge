@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/monster/Shulker.java
++++ b/net/minecraft/world/entity/monster/Shulker.java
+@@ -425,6 +425,7 @@ public class Shulker extends AbstractGolem implements VariantHolder<Optional<Dye
+ 
+     @Override
+     public boolean hurt(DamageSource p_33421_, float p_33422_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_33421_, p_33422_); // MultiForge: entity in another region
+         if (this.isClosed()) {
+             Entity entity = p_33421_.getDirectEntity();
+             if (entity instanceof AbstractArrow) {

@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/projectile/WitherSkull.java
++++ b/net/minecraft/world/entity/projectile/WitherSkull.java
+@@ -98,6 +98,7 @@ public class WitherSkull extends AbstractHurtingProjectile {
+ 
+     @Override
+     public boolean hurt(DamageSource p_37616_, float p_37617_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_37616_, p_37617_); // MultiForge: entity in another region
+         return false;
+     }
+ 

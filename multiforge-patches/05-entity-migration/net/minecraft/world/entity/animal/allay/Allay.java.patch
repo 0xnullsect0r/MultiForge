@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/animal/allay/Allay.java
++++ b/net/minecraft/world/entity/animal/allay/Allay.java
+@@ -192,6 +192,7 @@ public class Allay extends PathfinderMob implements InventoryCarrier, VibrationS
+ 
+     @Override
+     public boolean hurt(DamageSource p_218339_, float p_218340_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_218339_, p_218340_); // MultiForge: entity in another region
+         if (p_218339_.getEntity() instanceof Player player) {
+             Optional<UUID> optional = this.getBrain().getMemory(MemoryModuleType.LIKED_PLAYER);
+             if (optional.isPresent() && player.getUUID().equals(optional.get())) {

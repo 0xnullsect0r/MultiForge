@@ -1,4 +1,4 @@
-# Handoff: where MultiForge stands (2026-12-09)
+# Handoff: where MultiForge stands (2026-12-09, updated after v1.12.9)
 
 Written for the next agent (Jarvis / Claude Code). Rebuilt from the ZCode "MultiForge" session
 (last run 2026-12-08) and ZCode's project notes. ZCode ran on GLM; from here on work happens in
@@ -7,7 +7,7 @@ Claude Code. House rules are in CLAUDE.md, CONTRIBUTING.md and RELEASING.md; thi
 ## The two release lines
 | Line | Branch | Tags | Latest |
 |---|---|---|---|
-| Minecraft 1.21.1 (ATM10) | `develop` → `main` (PRs, required checks on `main`) | `v1.X.Y` | **v1.12.8** (2026-12-08) |
+| Minecraft 1.21.1 (ATM10) | `develop` → `main` (PRs, required checks on `main`) | `v1.X.Y` | **v1.12.9** (2026-12-09) |
 | Minecraft 26.1.2 (ATM11) | `port/26.1.2` (worktree `~/MultiForge-port`) | `mc26.1.2-v2.X.Y-alpha.N` | **mc26.1.2-v2.0.0-alpha.2** (2026-12-04, prerelease) |
 
 The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches built on it) into
@@ -26,29 +26,32 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   (`fix/strict-dispatch-overrun-fatal-bar`), CI and a branch nightly green; **merged into
   `develop` on 2026-12-09**, not released yet.
 
+## What the 2026-12-09 Claude Code session did
+- Released **v1.12.9** (#123 bump, #126 develop → main, tag on main 60f91672): #120's strict
+  barrier fix. Release-candidate nightly green; the updater install and boot check passed.
+  The live ATM10 server is still on v1.12.8; updating it is Ari's call.
+- **#124** merged into `port/26.1.2`: the 26.1 line had neither half of the strict fatal bar
+  (#102 watchdog, #120 barrier). Both are now there, unreleased (next alpha).
+- **#111** (ATM11 egg) rebased onto `port/26.1.2` (4 commits) and retargeted there. Green, open.
+- **#125** (`fix/backport-cross-region`) rebased onto develop; the v1.13.0 bump was dropped, and
+  so was its parity-gate commit (already on develop as 601f8fae). Patch conflicts were hunk
+  headers in `Level.java.patch` only. CI and a branch nightly (parity gate, scenarios, strict swarm) green; merged into develop.
+
 ## Open work (in rough priority)
 1. **In-game check** that the Pollen Sieve now goes into an Advanced Beehive on live ATM10
-   (needs a player; Ari).
-2. **Port #120 to `port/26.1.2`**: the 26.1 line has the identical barrier check.
-3. **Release v1.12.9** when ready (#120 is the only change since v1.12.8). Live ATM10 update
-   afterwards is Ari's call.
-4. **ATM11 egg fix, PR #111** (`feat/atm11-egg`, worktree `~/MultiForge-egg`): it targets
-   `develop` but is built on the 26.1 port (47 commits), so merging it as-is would pull the port
-   into `develop`. Retarget it at `port/26.1.2` (or cherry-pick its 3 egg commits onto develop).
-   The fix itself is already live on the Pelican panel.
-5. **`fix/backport-cross-region`** (8 commits: cross-region crash/ordering fixes backported to
-   1.21.1, plus a `v1.13.0` version bump; worktree on Drive 2 at
-   `multiforge-lines/backport-1.21`). It was never pushed until 2026-12-09 and is 26 commits behind
-   `develop`: rebase, drop or redo the version bump through RELEASING.md, open a PR.
-6. Next candidates noted by ZCode, not started: Phase 1 group-by-group patch port onto the 26.1
+   (needs a player; Ari). Live server update to v1.12.9 when Ari wants it.
+2. **Release v1.13.0** with #125 (merged into develop; it changes Vanilla patches, so a minor
+   bump). Dispatch the nightly on develop first (RELEASING.md).
+3. **#111**: merge into `port/26.1.2`; cut `mc26.1.2-v2.0.0-alpha.3` with #124 + #111.
+4. Next candidates noted by ZCode, not started: Phase 1 group-by-group patch port onto the 26.1
    tree; fork drift 21.1.251 → 21.1.268 on the 1.21.1 line; Dependabot PRs #112–#116 and #73
    (outer Gradle 9 was held on purpose); long soaks.
 
 ## Deployments
 - **Live ATM10** (production, players): Crafty 4.10.8 server "ATM 10"
   (id `c27b8b65-a9fb-4bd9-b3ce-9df434c9b4bb`) on LXC 60622 `CraftyController`, port 25565,
-  `mc.nullsect0r.dev`, MultiForge v1.12.8. Rollback: `multiforge-update.sh --rollback` (1.12.6 kept
-  in `.multiforge-backup/`). **Jarvis must not touch 60622** (Ari's standing rule, enforced in
+  `mc.nullsect0r.dev`, MultiForge v1.12.8 (v1.12.9 released, not deployed). Rollback: `multiforge-update.sh --rollback`
+  (1.12.6 kept in `.multiforge-backup/`). **Jarvis must not touch 60622** (Ari's standing rule, enforced in
   Jarvis's guard): updates to the live server go through Ari. The recipe ZCode used with Ari
   present: confirm nobody is online, stop through the Crafty panel, run the release's
   `multiforge-update.sh` as the `crafty` user (checksum it against `SHA256SUMS`), check
@@ -62,7 +65,9 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
 
 ## Environment notes (Ari's machines)
 - `export JAVA_HOME=/usr/lib/jvm/java-21-jetbrains` for the 1.21.1 line (default java is 27).
-  The 26.1 line needs JDK 25: `/home/aric/jdks/jdk-25.0.5.1+2`.
+  The 26.1 line needs JDK 25: `/home/aric/jdks/jdk-25.0.5.1+2`. On AriPC the JDK 21 is
+  `/usr/lib/jvm/java-21-temurin` (the default) and the JDK 25 is at the same `~/jdks` path; /home
+  has only about 16 GB free, too little for a local fork `setup`, so fork builds rely on CI.
 - Fork builds consume api+runtime from mavenLocal: run
   `:multiforge-api:publishToMavenLocal :multiforge-runtime:publishToMavenLocal` first, and never
   publish with uncommitted scheduler work in the tree. `release.yml` must keep

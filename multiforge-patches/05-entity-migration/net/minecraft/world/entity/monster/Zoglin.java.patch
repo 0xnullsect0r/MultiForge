@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/monster/Zoglin.java
++++ b/net/minecraft/world/entity/monster/Zoglin.java
+@@ -195,6 +195,7 @@ public class Zoglin extends Monster implements Enemy, HoglinBase {
+ 
+     @Override
+     public boolean hurt(DamageSource p_34214_, float p_34215_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_34214_, p_34215_); // MultiForge: entity in another region
+         boolean flag = super.hurt(p_34214_, p_34215_);
+         if (this.level().isClientSide) {
+             return false;

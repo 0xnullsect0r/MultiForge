@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/vehicle/VehicleEntity.java
++++ b/net/minecraft/world/entity/vehicle/VehicleEntity.java
+@@ -25,6 +25,7 @@ public abstract class VehicleEntity extends Entity {
+ 
+     @Override
+     public boolean hurt(DamageSource p_305898_, float p_305999_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_305898_, p_305999_); // MultiForge: entity in another region
+         if (this.level().isClientSide || this.isRemoved()) {
+             return true;
+         } else if (this.isInvulnerableTo(p_305898_)) {

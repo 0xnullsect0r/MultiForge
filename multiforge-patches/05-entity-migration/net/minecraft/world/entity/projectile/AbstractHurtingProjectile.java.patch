@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/projectile/AbstractHurtingProjectile.java
++++ b/net/minecraft/world/entity/projectile/AbstractHurtingProjectile.java
+@@ -114,6 +114,7 @@ public abstract class AbstractHurtingProjectile extends Projectile {
+ 
+     @Override
+     public boolean hurt(DamageSource p_341896_, float p_341906_) {
++        if (net.multiforge.neoforge.world.CrossRegionEffects.isForeign(this)) return net.multiforge.neoforge.world.CrossRegionEffects.deferHurt(this, p_341896_, p_341906_); // MultiForge: entity in another region
+         return !this.isInvulnerableTo(p_341896_);
+     }
+ 
