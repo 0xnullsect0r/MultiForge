@@ -58,7 +58,9 @@ import java.util.stream.Stream;
 public final class HeadlessServerRunner implements AutoCloseable {
 
     private static final Duration RCON_BOOT_TIMEOUT = Duration.ofSeconds(300);
-    private static final Duration RCON_IO_TIMEOUT = Duration.ofSeconds(30);
+    // A modpack's synchronous terrain generation (a /tp into fresh ATM 11 terrain) can
+    // hold the server thread past 30 s on stock NeoForge as well: -PrconTimeout=<seconds>.
+    private static final Duration RCON_IO_TIMEOUT = Duration.ofSeconds(Long.getLong("bench.rconTimeout", 30));
     private static final Duration JVM_EXIT_TIMEOUT =
             Duration.ofMinutes(20); // saving a world 100 bots explored takes minutes
     private static final String RCON_PASSWORD = "multiforge";

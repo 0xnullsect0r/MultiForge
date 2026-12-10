@@ -73,7 +73,7 @@ tasks.register<JavaExec>("worldDiff") {
 //   swarm    -Pplayers real protocol bots (MCProtocolLib), real time for ticks/20 s;
 //            -PswarmMode=armor-stand for the RCON armor-stand fallback
 //
-// Common: -Pserver=multiforge|stock, -Pinstaller=<jar>, -PextraJvmArgs="...",
+// Common: -Pserver=multiforge|stock, -Pinstaller=<jar>, -PextraJvmArgs="...", -PrconTimeout=<seconds>,
 // -PoutputFile=<json>, -PbootLog=<log>.
 // -------------------------------------------------------------------------
 
@@ -119,7 +119,8 @@ fun JavaExec.benchCommon(profile: String) {
             "modpackDir" to "bench.modpackDir",
             "modpackUrl" to "bench.modpackUrl",
             "modpackSha256" to "bench.modpackSha256",
-            "outputFile" to "bench.outputFile")
+            "outputFile" to "bench.outputFile",
+            "rconTimeout" to "bench.rconTimeout")
     passThrough.forEach { (prop, sys) -> (project.findProperty(prop) as String?)?.let { systemProperty(sys, it) } }
 }
 
