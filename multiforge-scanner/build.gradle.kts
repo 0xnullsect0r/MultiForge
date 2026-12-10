@@ -23,7 +23,7 @@ dependencies {
     implementation("org.ow2.asm:asm-tree:9.11.1")
 
     testImplementation("org.junit.jupiter:junit-jupiter:5.10.3")
-    testImplementation("org.assertj:assertj-core:3.26.3")
+    testImplementation("org.assertj:assertj-core:3.27.7")
 }
 
 application {

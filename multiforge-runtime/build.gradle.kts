@@ -48,7 +48,7 @@ dependencies {
     compileOnly("org.jetbrains:annotations:26.1.0")
 
     testImplementation("org.junit.jupiter:junit-jupiter:5.10.3")
-    testImplementation("org.assertj:assertj-core:3.26.3")
+    testImplementation("org.assertj:assertj-core:3.27.7")
     testImplementation("org.slf4j:slf4j-simple:2.0.9")
     testImplementation("org.awaitility:awaitility:4.2.1")
     // Property tests (EPL-2.0, test scope only: never shipped).
