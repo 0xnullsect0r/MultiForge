@@ -1,4 +1,4 @@
-# Handoff: where MultiForge stands (2026-12-10, updated after v1.13.1 and the ATM10 outage)
+# Handoff: where MultiForge stands (2026-12-10, updated during the ATM11 alpha.4 cycle)
 
 Written for the next agent (Jarvis / Claude Code). Rebuilt from the ZCode "MultiForge" session
 (last run 2026-12-08) and ZCode's project notes. ZCode ran on GLM; from here on work happens in
@@ -8,7 +8,7 @@ Claude Code. House rules are in CLAUDE.md, CONTRIBUTING.md and RELEASING.md; thi
 | Line | Branch | Tags | Latest |
 |---|---|---|---|
 | Minecraft 1.21.1 (ATM10) | `develop` → `main` (PRs, required checks on `main`) | `v1.X.Y` | **v1.13.1** (2026-12-10) |
-| Minecraft 26.1.2 (ATM11) | `port/26.1.2` (worktree `~/MultiForge-port`) | `mc26.1.2-v2.X.Y-alpha.N` | **mc26.1.2-v2.0.0-alpha.3** (2026-12-09, prerelease) |
+| Minecraft 26.1.2 (ATM11) | `port/26.1.2` (worktree `~/MultiForge-port`) | `mc26.1.2-v2.X.Y-alpha.N` | **mc26.1.2-v2.0.0-alpha.4** (2026-12-10, prerelease) |
 
 The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches built on it) into
 `develop`/`main`.** Fixes move between the lines as backports.
@@ -64,12 +64,55 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
 - **ATM10 8.7 is blocked:** Curios 9.6.1 and Compact Machines 7.0.89 need NeoForge ≥ 21.1.265 /
   21.1.267. Moving the fork 21.1.251 → 21.1.268 is now needed to follow the pack.
 
+## ATM11 / 26.1 work (2026-12-10, Claude Code, autonomous run)
+- **Gap audit 1.21.1 → 26.1.** Since the port branched (8eb2d20c) five develop fixes were missing
+  on `port/26.1.2`; #125's cross-region fixes and FakePlayer/effects/strict-bar already had port
+  equivalents (#125 was a backport *from* the port). Ported: **#136** (88a74631 onLoad before the
+  first region tick, 4e837c37 modded first tick on the server thread, e9e4a383/#132 Mekanism serial
+  block-entity ticks), **#137** (97612716 PROXY local status, 601f8fae parity-gate end state).
+  26.1's `AbstractSkeleton` needs no patch (goal reassessment is in `onEquipItem`, behind the
+  `LivingEntity.setItemSlot` guard).
+- **ATM11 bot swarms now work.** MCProtocolLib bots could never join a modded 26.1 server (modded
+  data-component ids); **#138** drops undecodable packets. **#141** `-PrconTimeout`: a `/tp` into
+  fresh ATM11 terrain blocks the server thread > 30 s on stock too. **#142/#143** (both lines): a
+  failed bench run's `System.exit` skipped `close()`, so server JVMs were orphaned, kept ticking in
+  the bench dir, corrupted the next world ("Overworld settings missing") and skewed every later
+  measurement. Check `pgrep -ax java | grep unix_args` before trusting a local bench number.
+- **First real ATM11 crash found and fixed:** Ex Machina (inside Mo' Red) mutates one server-wide
+  `HashMap` from `NeighborNotifyEvent`/`VanillaGameEvent` listeners (region-domain events) →
+  `ConcurrentModificationException`, "Exception ticking world", ~4 min into a 30-bot run.
+  **#139** adds a built-in classification table to `ModSafetyClassifier` (`exmachina = legacy`;
+  operator config and the mod's `multiforge_safety` win). Backported to 1.21.1 as **#140** (merged
+  into develop, unreleased). New mods with this pattern go in `ModSafetyClassifier.BUILT_IN`.
+- Local ATM11 pack: `~/mf-packs/atm11-0.16.0-beta` (ServerFiles-0.16.0-beta.zip, sha256 `3ae826a6…`,
+  the Pelican egg's PACK_URL). Run:
+  `./gradlew :multiforge-bench:swarm -Pplayers=30 -Pticks=12000 -Pspread=512 -PrenderDistance=6
+  -PrconTimeout=180 -PmodpackDir=$HOME/mf-packs/atm11-0.16.0-beta -PextraJvmArgs=-Xmx12G
+  -Pinstaller=<fork installer> [-Pserver=stock]` with JDK 25. The port fork workspace is set up
+  on AriPC (`upstream/neoforge-26.1.2`, `setup` takes ~2 min with a warm cache; GameTests ~3 min).
+- **Released mc26.1.2-v2.0.0-alpha.4** (#144, tag on `port/26.1.2` 4f5529d8): #136–#142.
+  Branch nightly green, release workflow green, a fresh updater install boots on JDK 25.
+  Measured (AriPC, ATM 11 0.16.0-beta, 30 bots, 10 min, spread 512, view 6): MultiForge 11.9 TPS /
+  74 ms mean vs stock 10.3 TPS / 82 ms; one region formed, so stability rather than speed-up.
+- Since alpha.4, merged, unreleased: **#145** (port) / **#146** (develop): `Entity.remove` of an
+  entity in no level's storage (worldgen discards on `Worker-Main`) is done in place instead of
+  rerouted. On 1.21.1 the 05-entity-migration Entity patch's context had to follow the 01 change.
+  Develop also has **#140** (Ex Machina) and **#143** (bench reaper) → candidates for **v1.13.2**.
+- Housekeeping: Dependabot #73/#112/#114/#115 merged (develop CI green after); #113 (Spotless 8)
+  and #116 (Gradle 9 wrapper) closed: the outer 1.21.1 build stays on Gradle 8 on purpose. Merged
+  local branches and stale Dependabot remote branches deleted. Kept `experiment/rebase-21.1.234`
+  (reference for the 21.1.268 rebase) and `origin/release/1.21.x` (the port's branch point).
+  Issues are disabled on the repo.
+
 ## Open work (in rough priority)
 1. **In-game check** on the live ATM10 server (needs a player): Pollen Sieve into an Advanced
    Beehive, and Mekanism multiblocks forming and running. Fork rebase to NeoForge 21.1.268 for
    ATM10 8.7. Backport #132 to the 26.1 line.
    `multiforge-update.sh` is byte-identical in v1.12.9 and v1.13.0 (sha256 `6b223ccf…0e353`).
-2. ATM11 on Pelican is on alpha.2; moving it to alpha.3 and a real-player playtest are Ari's call.
+2. ATM11 on Pelican is on alpha.2; moving it to alpha.4 and a real-player playtest are Ari's call.
+   Next ATM11 work: a swarm wide enough to form several regions (spread ≥ 2048, maybe
+   `-PregionSize`) to hunt cross-region bugs; ATM11 0.16.0-beta's 305 mods include AE2, RS,
+   Integrated Dynamics, XNet, Pipez, LaserIO, SFM, Powah (no Mekanism yet).
 3. Next candidates noted by ZCode, not started: Phase 1 group-by-group patch port onto the 26.1
    tree; fork drift 21.1.251 → 21.1.268 on the 1.21.1 line; Dependabot PRs #112–#116 and #73
    (outer Gradle 9 was held on purpose); long soaks.
