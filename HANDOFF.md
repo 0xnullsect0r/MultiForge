@@ -7,7 +7,7 @@ Claude Code. House rules are in CLAUDE.md, CONTRIBUTING.md and RELEASING.md; thi
 ## The two release lines
 | Line | Branch | Tags | Latest |
 |---|---|---|---|
-| Minecraft 1.21.1 (ATM10) | `develop` → `main` (PRs, required checks on `main`) | `v1.X.Y` | **v1.13.1** (2026-12-10) |
+| Minecraft 1.21.1 (ATM10) | `develop` → `main` (PRs, required checks on `main`) | `v1.X.Y` | **v1.13.2** (2026-12-10) |
 | Minecraft 26.1.2 (ATM11) | `port/26.1.2` (worktree `~/MultiForge-port`) | `mc26.1.2-v2.X.Y-alpha.N` | **mc26.1.2-v2.0.0-alpha.4** (2026-12-10, prerelease) |
 
 The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches built on it) into
@@ -97,7 +97,14 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
 - Since alpha.4, merged, unreleased: **#145** (port) / **#146** (develop): `Entity.remove` of an
   entity in no level's storage (worldgen discards on `Worker-Main`) is done in place instead of
   rerouted. On 1.21.1 the 05-entity-migration Entity patch's context had to follow the 01 change.
-  Develop also has **#140** (Ex Machina) and **#143** (bench reaper) → candidates for **v1.13.2**.
+  **Released v1.13.2** (#148 bump, #149 develop → main, tag on main ff30a8ef) with #140, #143, #146.
+  Release-candidate nightly green; a fresh updater install boots on 1.13.2. The live ATM10 server
+  stays on 1.13.1 (Ari's call; it likely has no Mo' Red).
+- Multi-region ATM11 stress (30 bots, spread 2048, view 6): ATM11 worldgen saturates AriPC. Stock
+  NeoForge was watchdog-killed early (server thread in `ServerChunkCache.getChunk` → `managedBlock`);
+  MultiForge ran the full 10 min (10.2 TPS) and hit the same stall at the end. Not a MultiForge bug,
+  but a real player spread that wide on a weak host will hit it on any server. Spread 512 is the
+  useful local setting.
 - Housekeeping: Dependabot #73/#112/#114/#115 merged (develop CI green after); #113 (Spotless 8)
   and #116 (Gradle 9 wrapper) closed: the outer 1.21.1 build stays on Gradle 8 on purpose. Merged
   local branches and stale Dependabot remote branches deleted. Kept `experiment/rebase-21.1.234`
