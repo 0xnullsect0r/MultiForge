@@ -62,10 +62,11 @@ does) runs its task on the serial lane, which the pump services, instead of
 the server's own task queue, which it does not.
 
 A region alone in its level's batch, or one whose serial-lane hand-offs cost
-it more than `serialLaneHotWaitMs` per tick for a second, is ticked on the
-server thread itself (`[tick]` in `multiforge-server.toml`): a worker would
-gain no parallelism and pay a hand-off per lane event and chunk load. It goes
-back to a worker after 200 ticks under a quarter of that. On a worker the
+it more than `serialLaneHotWaitMs` per tick, and more than its own tick time,
+for a second, is ticked on the server thread itself (`[tick]` in
+`multiforge-server.toml`): a worker would gain no parallelism and pay a
+hand-off per lane event and chunk load. It goes back to a worker after 200
+ticks under a quarter of that threshold or under half its own time. On a worker the
 hand-off cost is measured (the lane wait minus the listeners' run time); on
 the server thread it is estimated from the region's posts and the measured
 cost of one hand-off. A region's tick time counts the listeners the lane ran
