@@ -208,7 +208,7 @@ tasks.register<JavaExec>("swarm") {
     description = "Real-time player swarm: -Pplayers protocol bots walk, place and break for ticks/20 s. " +
             "[-Pplayers=20] [-Pticks=12000] [-Pworkers] [-Pspread=512] [-PrenderDistance=8] " +
             "[-PswarmMode=bots|armor-stand] [-Pmobs=0] [-PwaterMobs=0] [-PwaterOffset=24] [-PregionSize=<chunks>] [-PfarArea=x,z] [-PmodpackDir=<dir>] " +
-            "[-PmodBlocks=true] [-PmodBlockPeriodMs=2000] [-Pserver=stock]."
+            "[-PmodBlocks=true] [-PmodBlockPeriodMs=2000] [-Pwalk=false] [-Pserver=stock]."
     val players = (project.findProperty("players") as String?) ?: "20"
     benchCommon("swarm-$players")
     mainClass.set("net.multiforge.bench.harness.SwarmBench")
@@ -225,7 +225,7 @@ tasks.register<JavaExec>("swarm") {
         val server = (project.findProperty("server") as String?) ?: "multiforge"
         systemProperty("bench.outputFile", benchResultsDir.resolve("swarm-$players-$server.json").absolutePath)
     }
-    listOf("spread", "renderDistance", "swarmMode", "mobs", "regionSize", "farArea", "waterMobs", "waterOffset", "modBlocks", "modBlockPeriodMs").forEach { prop ->
+    listOf("spread", "renderDistance", "swarmMode", "mobs", "regionSize", "farArea", "waterMobs", "waterOffset", "modBlocks", "modBlockPeriodMs", "walk").forEach { prop ->
         (project.findProperty(prop) as String?)?.let { systemProperty("bench.$prop", it) }
     }
 }
