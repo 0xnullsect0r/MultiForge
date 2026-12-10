@@ -217,6 +217,11 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   It traced the soak's `addFreshEntity` reroutes into chunk [0, 0] to Ice and Fire's
   `SeaSerpentEntity.updateScale`, which adds its part entities before positioning them (they move
   to the serpent on their next tick). The reroute is correct; it's a mod quirk, not a MultiForge bug.
+- **Result** (same 90-min soak and JFR window, develop e7b839ee vs v1.14.0): server thread 43.2% →
+  29.4% of CPU samples, region ticks on it 27.2% → 0.0% (`region-tick.inline.hot` 209,969 → 0),
+  mean tick 47.9 → 29.7 ms, p99 58.6 → 53.5 ms, overruns 112 → 68, TPS (last 10 min) 19.4 → 20.0;
+  0 ownership violations and clean stop in both. What's left on the server thread is Vanilla chunk
+  management (`processUnloads`, chunk saves, `tickChunks`).
 - The bench's RCON client opens a connection per command (≈22 thread starts/s on the server during
   a churn soak); bench-side overhead worth fixing if soak numbers need to be tighter.
 
