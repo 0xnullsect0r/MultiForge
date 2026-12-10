@@ -40,7 +40,7 @@
                  return false;
              } else {
                  BlockState newState = this.getBlockState(pos);
-@@ -503,32 +507,99 @@ public abstract class Level extends net.neoforged.neoforge.attachment.Attachment
+@@ -503,32 +507,122 @@ public abstract class Level extends net.neoforged.neoforge.attachment.Attachment
      }
  
      public void addBlockEntityTicker(TickingBlockEntity ticker) {
@@ -61,8 +61,10 @@
 +    /**
 +     * MultiForge (multiforge-patches/02-region-tick/): run NeoForge's {@code onLoad}
 +     * for the block entity at {@code pos} if it is still waiting for it, and take it
-+     * off the fresh lists. Called by a region worker right before the first tick of a
-+     * block entity it placed this tick; NeoForge promises onLoad runs before that.
++     * off the fresh lists so the server thread's pass does not run it again. Called
++     * right before a block entity's first region tick: one placed this tick, or one
++     * whose chunk loaded after this tick's pass. NeoForge promises {@code onLoad} runs
++     * before the first tick.
 +     */
 +    public void mfLoadFreshBlockEntityAt(BlockPos pos) {
 +        BlockEntity found;
@@ -72,6 +74,27 @@
 +        }
 +        if (found != null && !found.isRemoved() && found.hasLevel()) {
 +            found.onLoad();
++        }
++    }
++
++    /**
++     * MultiForge (multiforge-patches/02-region-tick/): server thread, right before the
++     * regions tick: run {@code onLoad} for block entities whose chunk loaded after this
++     * tick's pass, while no worker runs, since mods often update shared state there.
++     */
++    public void mfLoadFreshBlockEntities() {
++        java.util.List<BlockEntity> fresh;
++        synchronized (this.freshBlockEntities) {
++            if (this.freshBlockEntities.isEmpty() && this.pendingFreshBlockEntities.isEmpty()) return;
++            fresh = new java.util.ArrayList<>(this.freshBlockEntities);
++            fresh.addAll(this.pendingFreshBlockEntities);
++            this.freshBlockEntities.clear();
++            this.pendingFreshBlockEntities.clear();
++        }
++        for (BlockEntity blockEntity : fresh) {
++            if (!blockEntity.isRemoved() && blockEntity.hasLevel()) {
++                blockEntity.onLoad();
++            }
 +        }
 +    }
 +
