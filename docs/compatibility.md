@@ -205,6 +205,16 @@ entity's first tick does too. Add a mod's package there (comma-separated, in
 `user_jvm_args.txt`) if its block entities share unlocked state across
 positions; an empty value turns it off.
 
+### `ConcurrentModificationException` in `MechanicalGraphBuffer.enqueue` (Ex Machina / Mo' Red)
+
+Ex Machina, the mechanical-power library bundled with Mo' Red, adds positions to
+one server-wide map from its `NeighborNotifyEvent` and `VanillaGameEvent`
+listeners. Run inline on parallel region workers, that map was corrupted and the
+server stopped with "Exception ticking world". Since mc26.1.2-v2.0.0-alpha.4
+MultiForge classifies `exmachina` as `legacy` by default, so its listeners run
+on the serial lane. An entry for it in `config/multiforge-mods.toml` (or the
+mod's own `multiforge_safety` property) overrides that.
+
 ### `zip END header not found` on a file in `mods/`
 
 That file is not a valid jar. Usually a truncated download or a placeholder. Not MultiForge-specific.
