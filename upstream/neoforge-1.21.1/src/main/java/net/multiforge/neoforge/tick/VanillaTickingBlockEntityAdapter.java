@@ -45,6 +45,12 @@ public final class VanillaTickingBlockEntityAdapter implements net.multiforge.ru
     // was placed this tick, or its chunk loaded after this tick's server-thread pass).
     // Read and cleared only by the thread ticking this region.
     private boolean loadPending;
+    // Set when a region worker deferred the first tick; onLoad then runs on the server thread.
+    private boolean loadDeferred;
+    // Whether this block entity ticks on the server thread (SerialBlockEntities): 0 not yet
+    // known, 1 yes, 2 no. Written by the thread ticking this region or by the server thread
+    // after the regions finish, never both at once.
+    private byte serial;
 
     public VanillaTickingBlockEntityAdapter(Level level, TickingBlockEntity delegate) {
         this(level, delegate, false);
@@ -71,26 +77,49 @@ public final class VanillaTickingBlockEntityAdapter implements net.multiforge.ru
 
     @Override
     public void tick() {
+        boolean onWorker = Thread.currentThread() instanceof net.multiforge.runtime.region.RegionWorkerThread;
         if (loadPending) {
             loadPending = false;
-            if (Thread.currentThread() instanceof net.multiforge.runtime.region.RegionWorkerThread
-                    && !delegate.getType().startsWith("minecraft:")) {
+            if (onWorker && !delegate.getType().startsWith("minecraft:")) {
                 // A mod's one-time setup often touches process-wide state: see
-                // FirstBlockEntityTicks. Vanilla's stay in order, for parity with stock.
-                FirstBlockEntityTicks.defer(this);
+                // DeferredBlockEntityTicks. Vanilla's stay in order, for parity with stock.
+                loadDeferred = true;
+                DeferredBlockEntityTicks.defer(this);
                 return;
             }
             // NeoForge: onLoad runs right before the first tick. A no-op when the
             // server thread's pass already ran it.
             level.mfLoadFreshBlockEntityAt(delegate.getPos());
         }
+        if (onWorker && ticksOnServerThread()) {
+            DeferredBlockEntityTicks.defer(this);
+            return;
+        }
         delegate.tick();
     }
 
-    /** Server thread: the first tick a region worker deferred. */
-    void runFirstTick() {
+    /** Region worker: whether this block entity's mod needs every tick on the server thread. */
+    private boolean ticksOnServerThread() {
+        if (serial == 0) {
+            if (delegate.getType().startsWith("minecraft:")) {
+                serial = 2;
+            } else {
+                net.minecraft.world.level.block.entity.BlockEntity blockEntity = level.getBlockEntity(delegate.getPos());
+                // Not resolvable this tick: tick in place and ask again next tick.
+                if (blockEntity == null || blockEntity.isRemoved()) return false;
+                serial = SerialBlockEntities.ticksOnServerThread(blockEntity) ? (byte) 1 : (byte) 2;
+            }
+        }
+        return serial == 1;
+    }
+
+    /** Server thread: a tick a region worker deferred (see {@link DeferredBlockEntityTicks}). */
+    void runDeferredTick() {
         if (delegate.isRemoved()) return;
-        level.mfLoadFreshBlockEntityAt(delegate.getPos());
+        if (loadDeferred) {
+            loadDeferred = false;
+            level.mfLoadFreshBlockEntityAt(delegate.getPos());
+        }
         if (shouldTick()) delegate.tick();
     }
 

@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## v1.13.1 - Mekanism multiblocks no longer crash the server
+
+**Upgrade if your modpack has Mekanism** (such as All the Mods 10).
+
+- **Fixed: a server crash from Mekanism multiblocks.** Mekanism's multiblocks
+  (and its addons') add themselves to an unsynchronised shared queue on every
+  tick. With block entities on parallel region workers that queue was
+  corrupted until it outgrew the VM's array limit, and the server stopped with
+  `OutOfMemoryError: Requested array size exceeds VM limit` while "Ticking
+  block entity". Seen on a live All the Mods 10 server. v1.12.6 moved only the
+  first tick off the workers. Now every tick of a block entity whose class (or
+  a superclass) is in `-Dmultiforge.serialBlockEntityPackages` (default
+  `mekanism.`) runs on the server thread after the level's regions, in the same
+  game tick. Vanilla block entities are unaffected (#132).
+
 ## v1.13.0 - Cross-region crash and ordering fixes
 
 **Upgrade if you run modded packs on 1.21.1** (such as All the Mods 10). This
