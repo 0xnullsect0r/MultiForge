@@ -188,6 +188,16 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   saved locally (`spark profiler start … --save-to-file`, no upload) during a soak to split server
   thread time between deferred posts, the bench's ~32 RCON commands/s, and region overruns.
 
+## ATM11 0.17.0-beta on alpha.5 (2026-12-10)
+- ATM11 **0.17.0-beta** (2026-12-09, 310 mods, same NeoForge 26.1.2.130: no rebase needed; adds
+  Extended Crafting, Packing Tape, Dank Storage, RFTools Storage…). Server files:
+  `https://mediafilez.forgecdn.net/files/10158/395/ServerFiles-0.17.0-beta.zip` (sha256
+  `239892bd…f8d2af`), unpacked at `~/mf-packs/atm11-0.17.0-beta`.
+- 30-minute churn swarm on the alpha.5 release installer (16 stationary bots, spread 3500, churn 1 s,
+  `-PmaxTickTime=-1`): 16/16 connected throughout, 16 regions, 19.1 TPS (29.6 ms mean), 21,254 modded
+  blocks set, 0 ownership violations, 0 limbo, clean stop. Pelican's ATM11 server (pack 0.16, alpha.2)
+  is untouched; moving it to 0.17 + alpha.5 is Ari's call.
+
 ## Open work (in rough priority)
 1. **In-game check** on the live ATM10 server (needs a player): Pollen Sieve into an Advanced
    Beehive, and Mekanism multiblocks forming and running. Moving the live server to ATM10 8.7 on
