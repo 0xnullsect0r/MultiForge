@@ -42,8 +42,9 @@ import java.util.zip.ZipFile;
  * and set bare they crash stock NeoForge too: {@code copycats:wrapped_copycat} and {@code
  * sfm:test_barrel_tank} build a block entity that rejects its own block. Also left out:
  * blocks that would end the run on any server (explosives, portals, spawners, command
- * blocks) and {@code evilcraft:display_stand}, whose tick crashes stock NeoForge when it is
- * set without its item data. {@code setblock} runs on the server thread like any command;
+ * blocks), {@code evilcraft:display_stand}, whose tick crashes stock NeoForge when it is
+ * set without its item data, and Draconic Evolution's guardian chaos crystal. Each slot is
+ * cleared to air before its next block. {@code setblock} runs on the server thread like any command;
  * the block entities then tick in their region.
  */
 final class ModBlockChurn {
@@ -53,7 +54,7 @@ final class ModBlockChurn {
     private static final Pattern ITEM_MODEL =
             Pattern.compile("assets/([a-z0-9_.-]+)/(?:models/item|items)/([a-z0-9_./-]+)\\.json");
     private static final Pattern UNSAFE = Pattern.compile(
-            ".*(tnt|bomb|nuke|explosive|charge|portal|spawner|command|reactor|meltdown|antimatter|test_|debug|evilcraft:display_stand).*");
+            ".*(tnt|bomb|nuke|explosive|charge|portal|spawner|command|reactor|meltdown|antimatter|test_|debug|evilcraft:display_stand|chaos_crystal).*");
 
     private final HeadlessServerRunner runner;
     private final List<String> bots;
@@ -122,6 +123,13 @@ final class ModBlockChurn {
                 List<String> mod = blocksByMod.get(random.nextInt(blocksByMod.size()));
                 String block = mod.get(random.nextInt(mod.size()));
                 try {
+                    // Clear the slot first, as a player breaks a block before placing another:
+                    // replacing one mod's block with another's in one step left Draconic
+                    // Evolution's chaos-crystal block entity under a Reliquary pedestal, which
+                    // then crashed stock NeoForge too (ClassCastException in neighborChanged).
+                    runner.rcon()
+                            .command(String.format(
+                                    Locale.ROOT, "execute at %s run setblock ~%d ~ ~3 minecraft:air", bot, 3 + slot));
                     String reply = runner.rcon()
                             .command(String.format(
                                     Locale.ROOT,
