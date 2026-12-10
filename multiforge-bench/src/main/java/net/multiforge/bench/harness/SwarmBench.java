@@ -48,6 +48,8 @@ import java.util.Random;
  * from {@code /multiforge tickstats} over exactly that window.
  */
 public final class SwarmBench {
+    /** Modded block ids to churn around the bots ({@code -PmodBlocks=true} with a modpack); empty otherwise. */
+    private static List<String> modBlocks = List.of();
 
     private static final String SWARM_TAG = "mfbench_swarm";
     private static final String BOT_PREFIX = "mfbot";
@@ -109,6 +111,10 @@ public final class SwarmBench {
             Path configDir = modpackDir.resolve("config");
             config = config.withMods(modsDir, Files.isDirectory(configDir) ? configDir : null);
             System.out.println("SwarmBench: modpack=" + modpackDir.toAbsolutePath());
+            if (Boolean.getBoolean("bench.modBlocks")) {
+                modBlocks = ModBlockChurn.scan(modpackDir.resolve("mods"));
+                System.out.println("SwarmBench: " + modBlocks.size() + " modded blocks to churn around the bots");
+            }
         }
         MetricsCollector metrics = new MetricsCollector();
         Instant start = Instant.now();
@@ -324,8 +330,15 @@ public final class SwarmBench {
             if (waterMobs > 0) buildWaterCrowd(runner, swarm.names().get(0), waterMobs, extra);
             // Let the spread's chunk generation and sends settle before measuring.
             Thread.sleep(15_000);
-            swarm.setWalking(true);
+            // -Pwalk=false keeps the bots on their spots: far-apart bots then stay in separate
+            // regions without walking into fresh terrain, which a heavy pack generates slower
+            // than bots reach it, on stock as well.
+            swarm.setWalking(!"false".equals(System.getProperty("bench.walk")));
             swarm.enableBlockWork();
+            ModBlockChurn churn = modBlocks.isEmpty()
+                    ? null
+                    : new ModBlockChurn(runner, swarm.names(), modBlocks, Long.getLong("bench.modBlockPeriodMs", 2000));
+            if (churn != null) churn.start();
 
             runner.beginMeasurement();
             long pollMs = Math.max(1000, Math.min(10_000, duration.toMillis() / 20));
@@ -337,6 +350,11 @@ public final class SwarmBench {
                 minConnected = Math.min(minConnected, swarm.connectedCount());
                 runner.safeQuery();
                 if (runner.hasTickStats()) regionMspt.sample(command(runner, "multiforge region list"));
+            }
+            if (churn != null) {
+                churn.stop();
+                extra.put("mod_blocks_set", churn.blocksSet());
+                extra.put("mod_blocks_refused", churn.refused());
             }
             runner.endMeasurement();
             regionMspt.report(extra);
