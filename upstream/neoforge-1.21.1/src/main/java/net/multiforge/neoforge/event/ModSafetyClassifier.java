@@ -36,7 +36,8 @@ import org.jetbrains.annotations.ApiStatus;
  * Binds {@link ModClassifier}: a listener's class belongs to the mod whose
  * jar (JPMS module) defines it, and that mod's {@link ModSafety} is, in
  * order, its entry in {@code config/multiforge-mods.toml}, its own {@code
- * multiforge_safety} mod property, or {@code hybrid-safe}.
+ * multiforge_safety} mod property, MultiForge's built-in entry for it ({@link
+ * #BUILT_IN}), or {@code hybrid-safe}.
  *
  * <pre>
  * # config/multiforge-mods.toml
@@ -56,6 +57,21 @@ public final class ModSafetyClassifier {
     public static final String FILE = "multiforge-mods.toml";
     public static final String PROPERTY = "multiforge_safety";
 
+    /**
+     * Mods MultiForge knows to keep unsynchronised process-wide state that listeners of
+     * region-local events update, so their listeners belong on the serial lane. An
+     * operator's {@code [mods]} entry or the mod's own {@code multiforge_safety}
+     * property overrides these.
+     * <ul>
+     * <li>{@code exmachina} (Commoble's mechanical-power library, bundled with Mo' Red):
+     * its {@code NeighborNotifyEvent} and {@code VanillaGameEvent} listeners add to one
+     * server-wide {@code HashMap} of positions, drained at {@code ServerTickEvent.Post}.
+     * From parallel region workers it threw {@code ConcurrentModificationException}
+     * and stopped an ATM 11 server on the 26.1 line ("Exception ticking world").</li>
+     * </ul>
+     */
+    static final Map<String, ModSafety> BUILT_IN = Map.of("exmachina", ModSafety.LEGACY);
+
     private ModSafetyClassifier() {}
 
     public static void bind(MinecraftServer server) {
@@ -71,8 +87,7 @@ public final class ModSafetyClassifier {
         for (IModFileInfo fileInfo : ModList.get().getModFiles()) {
             ModSafety safety = null;
             for (IModInfo mod : fileInfo.getMods()) {
-                ModSafety modSafety = configured.get(mod.getModId());
-                if (modSafety == null) modSafety = declared(mod);
+                ModSafety modSafety = resolve(mod.getModId(), configured, declared(mod));
                 // A jar holding several mods takes its most conservative classification.
                 if (modSafety != null && (safety == null || modSafety.ordinal() < safety.ordinal())) safety = modSafety;
             }
@@ -81,6 +96,14 @@ public final class ModSafetyClassifier {
         Map<Class<?>, ModSafety> cache = new ConcurrentHashMap<>();
         ModClassifier.bind(cls -> cache.computeIfAbsent(
                 cls, c -> byModule.getOrDefault(c.getModule().getName(), ModSafety.HYBRID_SAFE)));
+    }
+
+    /** A mod's classification: the operator's entry, then the mod's own, then {@link #BUILT_IN}; null for the default. */
+    public static ModSafety resolve(String modId, Map<String, ModSafety> configured, ModSafety declared) {
+        ModSafety safety = configured.get(modId);
+        if (safety == null) safety = declared;
+        if (safety == null) safety = BUILT_IN.get(modId);
+        return safety;
     }
 
     private static boolean deferredStillRelevant(Object event) {

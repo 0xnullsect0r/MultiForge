@@ -21,10 +21,10 @@ description = "MultiForge public API — schedulers, event dispatch annotations,
 dependencies {
     // Public API stays framework-free. The runtime that binds it may pull
     // in slf4j, but callers of the API do not need to.
-    compileOnly("org.jetbrains:annotations:24.1.0")
+    compileOnly("org.jetbrains:annotations:26.1.0")
 
     testImplementation("org.junit.jupiter:junit-jupiter:5.10.3")
-    testImplementation("org.assertj:assertj-core:3.26.3")
+    testImplementation("org.assertj:assertj-core:3.27.7")
 }
 
 // Templated version file baked into the api jar so callers can read

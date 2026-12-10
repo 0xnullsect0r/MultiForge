@@ -13,7 +13,7 @@
 
 plugins {
     id("multiforge.base")
-    id("net.neoforged.moddev") version "2.0.78"
+    id("net.neoforged.moddev") version "2.0.149"
 }
 
 description = "MultiForge client debug mod — F3 overlay, chunk borders, tick-cost heatmap, pin selection."
@@ -59,7 +59,7 @@ dependencies {
     // version-strictly conflict at compile time in v1.3.5.
 
     testImplementation("org.junit.jupiter:junit-jupiter:5.10.3")
-    testImplementation("org.assertj:assertj-core:3.26.3")
+    testImplementation("org.assertj:assertj-core:3.27.7")
 }
 
 // v1.3.11: neoforge.mods.toml carries `version = "${version}"` which

@@ -26,7 +26,7 @@ dependencies {
     // library jar and a launcher for a class that never existed.
 
     testImplementation("org.junit.jupiter:junit-jupiter:5.10.3")
-    testImplementation("org.assertj:assertj-core:3.26.3")
+    testImplementation("org.assertj:assertj-core:3.27.7")
     testImplementation("org.junit.jupiter:junit-jupiter-params:5.10.3")
 }
 

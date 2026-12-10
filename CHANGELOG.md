@@ -1,5 +1,24 @@
 # CHANGELOG
 
+## v1.13.2 - Ex Machina listeners and worldgen entity removal
+
+**Upgrade if your modpack has Mo' Red (Ex Machina).** Otherwise optional.
+
+- **Fixed: a server crash from Ex Machina (bundled with Mo' Red).** Its
+  `NeighborNotifyEvent` and `VanillaGameEvent` listeners add to one server-wide
+  map; run inline on parallel region workers that map was corrupted and the
+  server stopped with `ConcurrentModificationException` ("Exception ticking
+  world"). Found on the 26.1 line under an ATM 11 bot swarm. MultiForge now
+  classifies `exmachina` as `legacy` by default, so its listeners run on the
+  serial lane; an entry in `config/multiforge-mods.toml` (or the mod's own
+  `multiforge_safety` property) still overrides it (#140).
+- **Fixed: entities discarded during world generation were rerouted.** An
+  entity that is in no level's entity storage (a structure or spawn check
+  builds it and then discards it, often on a worldgen thread) is now removed in
+  place, as on stock, instead of being handed to the server thread with an
+  `[Entity.remove] off-thread mutation attempt` warning (#146).
+- **Bench:** a failed bench run no longer leaves its server JVM running (#143).
+
 ## v1.13.1 - Mekanism multiblocks no longer crash the server
 
 **Upgrade if your modpack has Mekanism** (such as All the Mods 10).

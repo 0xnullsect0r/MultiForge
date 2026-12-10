@@ -204,6 +204,11 @@ public final class HeadlessServerRunner implements AutoCloseable {
 
         running.set(true);
         serverProcess = pb.start();
+        // The benches end a failed run with System.exit, which skips close(). Without
+        // this hook the server JVM outlived the bench, kept ticking in this directory and
+        // took CPU from (and wrote into the world of) every later run.
+        Process started = serverProcess;
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> kill(started), "bench-server-reaper"));
         startRssSampler();
         startLogTail();
 
@@ -386,8 +391,18 @@ public final class HeadlessServerRunner implements AutoCloseable {
     @Override
     public void close() {
         running.set(false);
-        if (serverProcess != null && serverProcess.isAlive()) {
-            serverProcess.destroyForcibly();
+        if (serverProcess != null) kill(serverProcess);
+    }
+
+    /** Kill the server JVM and anything it started, and wait briefly for it to go. */
+    private static void kill(Process process) {
+        if (!process.isAlive()) return;
+        process.descendants().forEach(ProcessHandle::destroyForcibly);
+        process.destroyForcibly();
+        try {
+            process.waitFor(10, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 
