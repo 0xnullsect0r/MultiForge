@@ -585,9 +585,13 @@ public final class TickRegionScheduler implements AutoCloseable, RegionListener 
 
     /**
      * Server thread, after the barrier: move a region to the server thread when
-     * handing its serial-lane events off costs it more than the threshold for
-     * {@link #HOT_ENTER_TICKS} ticks, and back to a worker after {@link
-     * #HOT_RELEASE_TICKS} ticks under a quarter of it. The decision is on time
+     * handing its serial-lane events off costs it more than the threshold, and more
+     * than the region's own tick time, for {@link #HOT_ENTER_TICKS} ticks; and back
+     * to a worker after {@link #HOT_RELEASE_TICKS} ticks under a quarter of the
+     * threshold or under half its own time. Moving saves the hand-offs but adds the
+     * region's whole tick to the server thread, which every hot region and the level
+     * itself share: in an hour-long ATM 10 soak, regions whose hand-offs only crossed
+     * the threshold ran 210k ticks there and the server thread became the bottleneck. The decision is on time
      * lost, not on the number of events: what one hand-off costs depends on the
      * machine and its load (17 µs on average in one modpack server's probes). On a worker the cost is measured; on the server
      * thread, where nothing is handed off, it is estimated from the region's
@@ -596,6 +600,7 @@ public final class TickRegionScheduler implements AutoCloseable, RegionListener 
     private void updateHot(RegionState_ s, TickPlacement where) {
         long threshold = serialLaneHotWaitNanos;
         if (threshold <= 0) return;
+        long own = s.lastTickNanos;
         long posts = s.lastSerialPosts;
         long overhead;
         if (where == TickPlacement.WORKER) {
@@ -605,7 +610,7 @@ public final class TickRegionScheduler implements AutoCloseable, RegionListener 
             overhead = posts * handoffNanos;
         }
         if (!s.hot) {
-            if (overhead > threshold) {
+            if (overhead > threshold && overhead > own) {
                 if (++s.overTicks >= HOT_ENTER_TICKS) {
                     s.hot = true;
                     s.overTicks = 0;
@@ -615,7 +620,7 @@ public final class TickRegionScheduler implements AutoCloseable, RegionListener 
             } else {
                 s.overTicks = 0;
             }
-        } else if (overhead < threshold / 4) {
+        } else if (overhead < threshold / 4 || overhead < own / 2) {
             if (++s.quietTicks >= HOT_RELEASE_TICKS) {
                 s.hot = false;
                 s.quietTicks = 0;
