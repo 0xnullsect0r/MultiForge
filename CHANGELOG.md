@@ -1,5 +1,58 @@
 # CHANGELOG
 
+## mc26.1.2-v2.0.0-alpha.4 — Minecraft 26.1.2
+
+**Still alpha. Not for important worlds.** Use it only on a world you can lose.
+Loading a 1.21.1 world in 26.1.2 upgrades it permanently. Needs Java 25 and a
+pinned release (`MF_VERSION=mc26.1.2-v2.0.0-alpha.4`): `latest` stays on the
+1.21.1 line, and this prerelease is never offered to 1.21.1 servers.
+
+Install into a new, empty server directory:
+
+```
+curl -fsSL https://github.com/0xnullsect0r/MultiForge/releases/download/mc26.1.2-v2.0.0-alpha.4/multiforge-update.sh | MF_VERSION=mc26.1.2-v2.0.0-alpha.4 JAVA_HOME=/path/to/jdk-25 sh
+```
+
+### What changed since alpha.3
+
+- **ATM 11 no longer stops on Ex Machina (Mo' Red).** Its `NeighborNotifyEvent`
+  and `VanillaGameEvent` listeners add to one server-wide map; on parallel
+  region workers that threw `ConcurrentModificationException` and stopped the
+  server with "Exception ticking world" a few minutes into a 30-player run.
+  MultiForge now classifies `exmachina` as `legacy` by default, so its
+  listeners run on the serial lane; `config/multiforge-mods.toml` can override
+  it (#139).
+- **Block entities from the 1.21.1 line's fixes** (#136): `onLoad` runs before a
+  block entity's first region tick, even for a chunk that loaded after the
+  tick's `onLoad` pass; a modded block entity's first tick runs on the server
+  thread; and every tick of a block entity in
+  `-Dmultiforge.serialBlockEntityPackages` (default `mekanism.`) runs on the
+  server thread, so Mekanism multiblocks cannot corrupt their shared queue.
+- **Panels behind PROXY protocol** (#137): a loopback status ping without a
+  PROXY header is answered; anything else from loopback without a header is
+  still closed.
+- **Bench:** protocol bots join modded servers (they drop packets naming
+  modded registry entries instead of disconnecting, #138), and the harness's
+  RCON timeout is configurable (`-PrconTimeout`, #141), a failed run no longer
+  leaves its server JVM running (#142), and the parity gate writes every
+  chunk's end state before comparing (#137).
+
+### What has been tested
+
+- All 282 required GameTests pass, with every region on a worker, in hybrid
+  and in strict mode.
+- ATM 11 0.16.0-beta with 30 protocol bots walking, placing and breaking
+  blocks for ten minutes (spread 512, view distance 6): all 30 stayed
+  connected, no crash, 11.9 TPS (74 ms mean tick) on this build against
+  10.3 TPS (82 ms) on stock NeoForge 26.1.2.130 on the same machine. The bots
+  formed one region, so this shows stability, not parallel speed-up. Before
+  the Ex Machina fix this crashed MultiForge within five minutes.
+
+### What has not been tested
+
+- Real players on any modpack, long runs, and worlds with real history.
+- Upgrading a world from 1.21.1. Do not do this with an alpha.
+
 ## mc26.1.2-v2.0.0-alpha.3 — Minecraft 26.1.2
 
 **Still alpha. Not for important worlds.** Use it only on a world you can lose.
