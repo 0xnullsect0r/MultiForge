@@ -198,6 +198,28 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   blocks set, 0 ownership violations, 0 limbo, clean stop. Pelican's ATM11 server (pack 0.16, alpha.2)
   is untouched; moving it to 0.17 + alpha.5 is Ari's call.
 
+## ATM10 perf: hot regions, EnderManAngerEvent, violation stacks (2026-12-10)
+- **Homies:** `~/Projects/homies-reports` created, still empty. On the Jarvis VM (`ssh
+  jarvis@100.104.112.17`) `jarvis.db` has no `homies_reports` table and `db.py` doesn't define it;
+  the journal shows only "Homies guild detected". Reported to Jarvis; it's Jarvis code.
+- **Profile** (90-min ATM10 8.7 soak on v1.14.0, JFR `settings=profile` 30 min, local only; parse
+  with `jfr print --events jdk.ExecutionSample --stack-depth 12 | ~/mf-tools/jfr_stream.py` or
+  `jfr_callers.py` — never `--json`, which was 28.8 GB): the server thread was 43% of all samples,
+  each of 32 workers 2–3%. 210k region ticks ran on it as **hot** regions
+  (`region-tick.inline.hot`): the rule moved any region whose serial-lane hand-offs cost > 5 ms for
+  20 ticks, whatever its own compute. **#171**: a region now goes hot only when its hand-offs also
+  exceed its own tick time, and goes back when they fall under ¼ of the threshold or ½ its own time.
+- **#169**: NeoForge 1.21.1 posts `EnderManAngerEvent` before Vanilla's view-cone test for every
+  player near every enderman each check (6.1M dispatches/hour). On a region worker the post is now
+  skipped for a player outside the cone (Vanilla answers false then). 26.1 already posts after the
+  look check, so the port needs nothing.
+- **#170**: `-Dmultiforge.violations.stacks=true` attaches the calling stack to logged violations.
+  It traced the soak's `addFreshEntity` reroutes into chunk [0, 0] to Ice and Fire's
+  `SeaSerpentEntity.updateScale`, which adds its part entities before positioning them (they move
+  to the serpent on their next tick). The reroute is correct; it's a mod quirk, not a MultiForge bug.
+- The bench's RCON client opens a connection per command (≈22 thread starts/s on the server during
+  a churn soak); bench-side overhead worth fixing if soak numbers need to be tighter.
+
 ## Open work (in rough priority)
 1. **In-game check** on the live ATM10 server (needs a player): Pollen Sieve into an Advanced
    Beehive, and Mekanism multiblocks forming and running. Moving the live server to ATM10 8.7 on
