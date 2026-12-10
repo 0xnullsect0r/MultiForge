@@ -545,6 +545,68 @@ public class RegionTickBehaviourTests {
         });
     }
 
+    @GameTest(template = TestsMod.TEMPLATE_3x3, timeoutTicks = 300)
+    @TestHolder(description = {
+            "Every tick of a block entity from a serial package (Mekanism by default) reached on a region worker",
+            "runs on the server thread after the regions: Mekanism updates unsynchronised shared state from each tick."
+    })
+    static void serialBlockEntityTicksRunOnServerThread(final DynamicTest test) {
+        test.onGameTest(helper -> {
+            MultiThreadedSchedulerHost host = MultiForgeRegionizedRuntime.current();
+            helper.assertTrue(host != null, "runtime must be installed");
+            net.minecraft.server.level.ServerLevel level = helper.getLevel();
+            BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+            java.util.concurrent.atomic.AtomicInteger ticks = new java.util.concurrent.atomic.AtomicInteger();
+            java.util.concurrent.atomic.AtomicInteger workerTicks = new java.util.concurrent.atomic.AtomicInteger();
+            java.util.concurrent.atomic.AtomicBoolean calledOnWorker = new java.util.concurrent.atomic.AtomicBoolean();
+            level.setBlock(pos, Blocks.CHEST.defaultBlockState(), 3);
+            // An anonymous subclass: its name starts with this class's, the package list below.
+            net.minecraft.world.level.block.entity.ChestBlockEntity blockEntity = new net.minecraft.world.level.block.entity.ChestBlockEntity(
+                    pos, Blocks.CHEST.defaultBlockState()) {};
+            level.setBlockEntity(blockEntity);
+            net.minecraft.world.level.block.entity.TickingBlockEntity ticker = new net.minecraft.world.level.block.entity.TickingBlockEntity() {
+                @Override
+                public void tick() {
+                    ticks.incrementAndGet();
+                    if (Thread.currentThread() instanceof net.multiforge.runtime.region.RegionWorkerThread) workerTicks.incrementAndGet();
+                }
+
+                @Override
+                public boolean isRemoved() {
+                    return false;
+                }
+
+                @Override
+                public BlockPos getPos() {
+                    return pos;
+                }
+
+                @Override
+                public String getType() {
+                    return "multiforge:serial_tick_test";
+                }
+            };
+            net.multiforge.neoforge.tick.VanillaTickingBlockEntityAdapter adapter = new net.multiforge.neoforge.tick.VanillaTickingBlockEntityAdapter(level, ticker);
+            java.util.List<String> previous = net.multiforge.neoforge.tick.SerialBlockEntities.setPackages(
+                    java.util.List.of(RegionTickBehaviourTests.class.getName() + "$"));
+            helper.startSequence()
+                    .thenExecute(() -> host.taskQueue().queueChunkTask(level.mfWorldRef(), pos.getX() >> 4, pos.getZ() >> 4, () -> {
+                        calledOnWorker.set(Thread.currentThread() instanceof net.multiforge.runtime.region.RegionWorkerThread);
+                        adapter.tick();
+                        adapter.tick();
+                    }))
+                    .thenWaitUntil(() -> helper.assertTrue(ticks.get() >= 2, "ticks ran " + ticks.get() + " times"))
+                    .thenExecute(() -> {
+                        net.multiforge.neoforge.tick.SerialBlockEntities.setPackages(previous);
+                        helper.assertTrue(ticks.get() == 2, "ticks ran " + ticks.get() + " times");
+                        if (calledOnWorker.get()) {
+                            helper.assertTrue(workerTicks.get() == 0, workerTicks.get() + " ticks ran on a region worker");
+                        }
+                    })
+                    .thenSucceed();
+        });
+    }
+
     /**
      * Not {@code TicketType.FORCED}: at distance 2 that ticket equals the one {@code
      * setChunkForced} adds, and this test's end listener runs after the runner has

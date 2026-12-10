@@ -150,8 +150,9 @@ public final class RegionizedTickCoordinator {
         } finally {
             level.mfEndNavigatingMobsIndex();
         }
-        // Block entities' first ticks, held back from the workers.
-        net.multiforge.neoforge.tick.FirstBlockEntityTicks.runQueued();
+        // Block entities' ticks held back from the workers: modded first ticks, and
+        // every tick of mods with shared tick state (SerialBlockEntities).
+        net.multiforge.neoforge.tick.DeferredBlockEntityTicks.runQueued();
         // Entities no region ticked (outside every region, or moved across a
         // region border mid-tick).
         level.mfTickEntitiesAfterRegions();
