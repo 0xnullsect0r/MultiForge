@@ -1,4 +1,4 @@
-# Handoff: where MultiForge stands (2026-12-10, updated after v1.14.0)
+# Handoff: where MultiForge stands (2026-12-11, updated after v1.14.2 and alpha.7)
 
 Written for the next agent (Jarvis / Claude Code). Rebuilt from the ZCode "MultiForge" session
 (last run 2026-12-08) and ZCode's project notes. ZCode ran on GLM; from here on work happens in
@@ -7,8 +7,8 @@ Claude Code. House rules are in CLAUDE.md, CONTRIBUTING.md and RELEASING.md; thi
 ## The two release lines
 | Line | Branch | Tags | Latest |
 |---|---|---|---|
-| Minecraft 1.21.1 (ATM10) | `develop` → `main` (PRs, required checks on `main`) | `v1.X.Y` | **v1.14.1** (2026-12-10, NeoForge 21.1.268) |
-| Minecraft 26.1.2 (ATM11) | `port/26.1.2` (worktree `~/MultiForge-port`) | `mc26.1.2-v2.X.Y-alpha.N` | **mc26.1.2-v2.0.0-alpha.6** (2026-12-11, prerelease) |
+| Minecraft 1.21.1 (ATM10) | `develop` → `main` (PRs, required checks on `main`) | `v1.X.Y` | **v1.14.2** (2026-12-11, NeoForge 21.1.268) |
+| Minecraft 26.1.2 (ATM11) | `port/26.1.2` (worktree `~/MultiForge-port`) | `mc26.1.2-v2.X.Y-alpha.N` | **mc26.1.2-v2.0.0-alpha.7** (2026-12-11, prerelease) |
 
 The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches built on it) into
 `develop`/`main`.** Fixes move between the lines as backports.
@@ -238,12 +238,41 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
 - Not done, on purpose: the bench's RCON client reconnecting per command (documented design; the
   vanilla server handles it; cheap next to a 50 ms tick).
 
+## ATM11 on Pelican, v1.14.2 and alpha.7 (2026-12-11)
+- **Pelican test server** (`c6266a6a`) moved to ATM11 0.17.0-beta + alpha.6, then alpha.7 via the
+  release's `multiforge-update.sh`. Helpers on the node: `/root/mfw.sh` (Wings API: `power
+  start|stop|kill`, `cmd "<console>"`, `state`), `/root/place-rings.sh` (bot placement), backups in
+  `/root/backups` (volume tar, `server.properties.orig`, panel DB copy). Panel DB is
+  `/var/www/pelican/database/database.sqlite` (server id 2); its variables now name pack 0.17
+  (`PACK_URL` mediafilez `files/10158/395`, sha `239892bd…d2af`). Chunky 1.5.66 (GPL-3) was added
+  to the server's mods and the overworld pregenerated to radius 2000.
+- Boot on Pelican takes ~7–8 min (8 cores; KubeGroovy compiles scripts on the main thread for
+  ~56 s; potionsmaster logs ~900 `listResources` lines). The ~26 boot ERROR lines are pack noise.
+- **Bots on Pelican:** `:multiforge-bench:externalSwarm` (#182) points bots at a running server; it
+  needs offline mode, `allow-flight=true`, the bots whitelisted (offline UUIDs) and
+  `mftest-channels` in the server's mods (its `multiforge-bench-channels.txt` → `-Pchannels`).
+  Don't place bots with `/spreadplayers` into fresh terrain (sync generation → watchdog, stock
+  too); place them one at a time and keep them ≥ ~600 blocks apart or they merge into one region.
+- **Fixed:** #179/#180 updater repoints the egg's root `unix_args.txt` symlink; #183/#184 indexed
+  tracking scans section columns, not 625 chunk streams per move (was 39% of the Pelican server
+  thread with 20 walking bots); #181 Curios 15 `EntityConstructing` audited; #187/#188 a listener's
+  `ConcurrentModificationException` is retried then skipped with `event.listener-cme` (MFFS
+  `FrequencyGrid` crashed ATM10 walking swarms, **stock 21.1.268 crashes the same way**).
+- **Released v1.14.2** (#185, #189, tag on `main`) and **mc26.1.2-v2.0.0-alpha.7** (#186, tag on
+  `port/26.1.2` 9742f6e2); both release-candidate nightlies green. Pelican updated alpha.6 → alpha.7
+  with the release's `multiforge-update.sh`, which repointed `unix_args.txt` itself; panel variable
+  `MULTIFORGE_VERSION` set to 2.0.0-alpha.7.
+- Measured: worldgen throughput is at parity with stock (ATM11, Chunky, 8 CPUs: 40.0 vs 39.3
+  cps). ATM10 with **walking** bots (all earlier soaks used `walk=false`) is worldgen-bound: 16
+  bots walking into fresh terrain need ~56 chunks/s; v1.14.1 managed 5.2 TPS there. Results in
+  `~/mf-results/walk-*`, `gen-*`, `track-*`, `pelican/`.
+
 ## Open work (in rough priority)
 1. **In-game check** on the live ATM10 server (needs a player): Pollen Sieve into an Advanced
    Beehive, and Mekanism multiblocks forming and running. Moving the live server to ATM10 8.7 on
    v1.14.0 (Ari's call; same recipe as below, pack files from `~/mf-packs/atm10-8.7`).
    `multiforge-update.sh` is byte-identical in v1.12.9 and v1.13.0 (sha256 `6b223ccf…0e353`).
-2. ATM11 on Pelican is on alpha.2; moving it to alpha.5 and a real-player playtest are Ari's call.
+2. ATM11 on Pelican is on alpha.7 with pack 0.17 (see above); a real-player playtest is next.
    Next ATM11 work: a swarm wide enough to form several regions (spread ≥ 2048, maybe
    `-PregionSize`) to hunt cross-region bugs; ATM11 0.16.0-beta's 305 mods include AE2, RS,
    Integrated Dynamics, XNet, Pipez, LaserIO, SFM, Powah (no Mekanism yet).
@@ -261,7 +290,7 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   `grep multiforge run.sh`, start through the panel (about 85 s to `Done`; a normal boot logs
   about 129 pre-existing ERROR lines from the pack).
 - **ATM11** on the Pelican panel (LXC 60627, panel + wings), server `c6266a6a`, egg
-  "MultiForge Modpack (26.1)", MultiForge 2.0.0-alpha.2, pack ServerFiles-0.16.0-beta. Players
+  "MultiForge Modpack (26.1)", MultiForge 2.0.0-alpha.7, pack ServerFiles-0.17.0-beta. Players
   join `atm11.nullsect0r.dev` through mc-router on the Proxy VM 60604
   (`/root/mc-router/routes-config.json`, not hot-reloaded: `docker restart mc-router`). Still open:
   a real-player playtest, MOTD and server icon.
