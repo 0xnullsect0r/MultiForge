@@ -32,6 +32,10 @@ import org.slf4j.LoggerFactory;
  *
  * <p>Default budget: 5 messages / 60 seconds per key. Configurable via
  * {@code -Dmultiforge.violations.warn-per-min=<n>}.
+ *
+ * <p>{@code -Dmultiforge.violations.stacks=true} attaches the calling stack to every
+ * message that is logged (never to suppressed ones), to find which mod code reached a
+ * violation site. Off by default: the stack is long and costs a walk per logged line.
  */
 @ApiStatus.Internal
 public final class ViolationLogger {
@@ -61,6 +65,22 @@ public final class ViolationLogger {
     }
 
     private static final ConcurrentMap<String, Bucket> BUCKETS = new ConcurrentHashMap<>();
+
+    private static volatile boolean stacks = Boolean.getBoolean("multiforge.violations.stacks");
+
+    /** Turns stack capture on or off (see the class doc); returns the previous setting. For tests. */
+    public static boolean setStacks(boolean enabled) {
+        boolean previous = stacks;
+        stacks = enabled;
+        return previous;
+    }
+
+    /** The calling stack of a logged violation; not an error, only a carrier for the trace. */
+    static final class ViolationStack extends Throwable {
+        ViolationStack() {
+            super("stack of the call that reached this site (-Dmultiforge.violations.stacks)", null, false, true);
+        }
+    }
 
     /**
      * Set the per-key budget from {@code [violations] warnPerMin} (0 silences
@@ -107,7 +127,8 @@ public final class ViolationLogger {
         Bucket b = BUCKETS.computeIfAbsent(key, k -> new Bucket(perMin, WINDOW_NANOS));
         long dropped = b.tryConsume();
         if (dropped == 0L) {
-            LOG.warn("[{}] {}", site, detail);
+            if (stacks) LOG.warn("[{}] {}", site, detail, new ViolationStack());
+            else LOG.warn("[{}] {}", site, detail);
             recordAndNotify(modId, site, detail);
         } else if (dropped == 1L) {
             LOG.warn(
