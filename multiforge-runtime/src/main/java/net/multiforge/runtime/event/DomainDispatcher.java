@@ -12,10 +12,12 @@
  */
 package net.multiforge.runtime.event;
 
+import java.util.ConcurrentModificationException;
 import java.util.Objects;
 import net.multiforge.api.event.DispatchDomainKind;
 import net.multiforge.api.event.OrderingContract;
 import net.multiforge.runtime.diagnostics.ProbeRegistry;
+import net.multiforge.runtime.diagnostics.ViolationLogger;
 import net.multiforge.runtime.ownership.Domain;
 import net.multiforge.runtime.ownership.OwnerToken;
 import org.jetbrains.annotations.ApiStatus;
@@ -52,6 +54,10 @@ public final class DomainDispatcher {
     private static final ProbeRegistry.Counter PROBE_GLOBAL = ProbeRegistry.counter("event.dispatch.global");
     private static final ProbeRegistry.Counter PROBE_SERIAL_POST = ProbeRegistry.counter("event.dispatch.serial-post");
     private static final ProbeRegistry.Counter PROBE_INLINE = ProbeRegistry.counter("event.dispatch.inline");
+    private static final ProbeRegistry.Counter PROBE_CME_RECOVERED =
+            ProbeRegistry.counter("event.listener-cme.recovered");
+    private static final ProbeRegistry.Counter PROBE_CME_SKIPPED = ProbeRegistry.counter("event.listener-cme.skipped");
+    private static final int CME_RETRIES = 2;
 
     private final DispatchExecutor executor;
 
@@ -92,22 +98,22 @@ public final class DomainDispatcher {
                     PROBE_SERIAL.increment();
                     SerialDispatchProbes.record(event, listenerClass, token.regionId());
                 } else {
-                    runInline(invocation);
+                    runInline(invocation, event, listenerClass);
                 }
             }
             case ASYNC -> {
                 if (listenerDomain == DispatchDomainKind.ASYNC) {
-                    runInline(invocation);
+                    runInline(invocation, event, listenerClass);
                 } else if (serial) {
                     // An async task cannot wait for the server thread, which only
                     // pumps during a tick barrier; run it at the next global tick.
                     executor.enqueueGlobal(invocation);
                     PROBE_GLOBAL.increment();
                 } else {
-                    runInline(invocation);
+                    runInline(invocation, event, listenerClass);
                 }
             }
-            default -> runInline(invocation);
+            default -> runInline(invocation, event, listenerClass);
         }
     }
 
@@ -131,8 +137,41 @@ public final class DomainDispatcher {
                 || domain == DispatchDomainKind.LEGACY_SERIAL;
     }
 
-    private void runInline(Runnable invocation) {
-        invocation.run();
+    /**
+     * Run a listener on this thread. A {@link ConcurrentModificationException}
+     * out of the listener means a mod's own collection changed under it on
+     * another thread: a race MultiForge's parallel regions make far likelier
+     * than Vanilla's single tick thread (MFFS's frequency grid read by a spawn
+     * check during world generation while a region adds a projector, for
+     * instance). The race is transient, so the listener is run again, up to
+     * {@value #CME_RETRIES} more times; if it still fails, this post skips it
+     * and a rate-limited violation names it, instead of the exception taking
+     * the server down ("Exception generating new chunk"). The skipped listener
+     * leaves the event as the earlier listeners left it.
+     */
+    private static void runInline(Runnable invocation, Object event, Class<?> listenerClass) {
         PROBE_INLINE.increment();
+        for (int attempt = 0; ; attempt++) {
+            try {
+                invocation.run();
+                if (attempt > 0) PROBE_CME_RECOVERED.increment();
+                return;
+            } catch (ConcurrentModificationException e) {
+                if (attempt < CME_RETRIES) {
+                    Thread.onSpinWait();
+                    continue;
+                }
+                PROBE_CME_SKIPPED.increment();
+                String listener = listenerClass == null ? "a listener" : listenerClass.getName();
+                ViolationLogger.warn(
+                        "event.listener-cme",
+                        listener + " of "
+                                + (event == null ? "an event" : event.getClass().getName())
+                                + " kept failing with a ConcurrentModificationException on "
+                                + Thread.currentThread().getName() + " (a mod collection shared between threads); "
+                                + "skipped it for this post: " + e);
+                return;
+            }
+        }
     }
 }
