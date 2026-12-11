@@ -128,7 +128,7 @@ A region ticks on a worker thread only when that can help:
   time**, for 20 ticks in a row moves to the server thread, where those events
   run directly, and ticks there after the parallel regions finish. It goes back
   to a worker after 200 ticks under a quarter of that or under half its own
-  time. The second condition (since v1.14.1) keeps a busy region on its worker:
+  time. The second condition (since mc26.1.2-v2.0.0-alpha.6) keeps a busy region on its worker:
   on the server thread its whole tick would add to the one thread every hot
   region and the level share, to save only its hand-offs. The cost is measured on a worker (the time waiting
   for the lane minus the listeners' own run time) and, on the server thread,
