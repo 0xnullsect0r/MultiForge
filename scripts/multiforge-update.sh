@@ -94,6 +94,17 @@ mf_main() {
         sed -n 's|.*libraries/net/neoforged/neoforge/\([^/]*\)/unix_args\.txt.*|\1|p' run.sh | head -n 1
     }
 
+    # Pelican eggs start the server with @unix_args.txt from the server root, a symlink
+    # into the launched version's folder. Point it at the version run.sh now launches, or
+    # the swapped-out version's folder leaves it dangling and the server cannot start.
+    relink_root_args() {
+        [ -L unix_args.txt ] || return 0
+        v=$(launched_version)
+        [ -n "$v" ] && [ -f "$NEOFORGE_LIBS/$v/unix_args.txt" ] || return 0
+        ln -sfn "$NEOFORGE_LIBS/$v/unix_args.txt" unix_args.txt
+        say "unix_args.txt now points at $v"
+    }
+
     # Move every NeoForge version folder except $1 into $2.
     park_other_versions() {
         keep="$1"
@@ -137,6 +148,7 @@ mf_main() {
         [ -n "$current" ] && printf '%s\n' "$current" >"$swap/VERSION"
         rm -rf "$BACKUP"
         mv "$swap" "$BACKUP"
+        relink_root_args
         say "done: run.sh now launches $(launched_version). Run --rollback again to return to ${current:-the newer version}."
         exit 0
     fi
@@ -293,6 +305,8 @@ mf_main() {
         park_other_versions "$current" "$BACKUP/versions"
         rm -rf "$stage"
     fi
+
+    relink_root_args
 
     # server.jar and the scanner are replaced on every run, atomically.
     if [ "$HAVE_STARTER" = 1 ]; then
