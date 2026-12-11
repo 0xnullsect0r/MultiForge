@@ -146,4 +146,39 @@ class DomainDispatcherTest {
             asyncExecutor.shutdownNow();
         }
     }
+
+    @Test
+    void aListenerRacingAModCollectionIsRunAgainNotFatal() {
+        AtomicInteger runs = new AtomicInteger();
+        Runnable flaky = () -> {
+            if (runs.incrementAndGet() < 3) throw new java.util.ConcurrentModificationException();
+        };
+        dispatchAs(REGION_7, DispatchDomainKind.REGION, OrderingContract.PER_REGION, flaky);
+        assertThat(runs).hasValue(3);
+        assertThat(ProbeRegistry.get("event.listener-cme.recovered")).isEqualTo(1);
+        assertThat(ProbeRegistry.get("event.listener-cme.skipped")).isZero();
+    }
+
+    @Test
+    void aListenerThatKeepsRacingIsSkippedForThePostInsteadOfThrowing() {
+        AtomicInteger runs = new AtomicInteger();
+        Runnable broken = () -> {
+            runs.incrementAndGet();
+            throw new java.util.ConcurrentModificationException();
+        };
+        // Posted off any region (world generation, as in the MFFS crash): inline, then contained.
+        dispatcher.dispatch(new Object(), DispatchDomainKind.REGION, OrderingContract.PER_REGION, broken);
+        assertThat(runs).hasValue(3);
+        assertThat(ProbeRegistry.get("event.listener-cme.skipped")).isEqualTo(1);
+    }
+
+    @Test
+    void otherListenerExceptionsStillPropagate() {
+        Runnable failing = () -> {
+            throw new IllegalStateException("mod bug");
+        };
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> dispatcher.dispatch(
+                        new Object(), DispatchDomainKind.REGION, OrderingContract.PER_REGION, failing))
+                .isInstanceOf(IllegalStateException.class);
+    }
 }
