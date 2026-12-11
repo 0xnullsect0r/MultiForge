@@ -1,5 +1,23 @@
 # CHANGELOG
 
+## v1.14.2 - Cheaper player movement; updater keeps Pelican servers starting
+
+- **Player movement costs the server thread less.** Every move packet updates
+  entity tracking for the entities near the player. MultiForge's indexed
+  tracking looked up each chunk in view separately (625 at view distance 10)
+  and now does one range lookup per section column, as Vanilla's entity
+  queries do. On a 40-player walking swarm the server thread's time there
+  fell 42%; on an 8-core panel server with 20 walking players it had been 39%
+  of the server thread (#183).
+- **Fewer worker waits when entities are built.** Curios' and PneumaticCraft's
+  `EntityConstructing` listeners only touch the new entity, so they run on the
+  region instead of handing off to the server thread (4.5M hand-offs in a
+  45-minute All the Mods 10 soak) (#178).
+- **The updater repoints Pelican's `unix_args.txt`.** The Pelican egg starts
+  the server through a `unix_args.txt` symlink in the server root; after an
+  update or rollback it pointed at the parked version and the server would not
+  start. The updater now repoints it (#179).
+
 ## v1.14.1 - Busy regions stay parallel; fewer enderman hand-offs
 
 **Recommended for modpack servers** (All the Mods 10 especially). A 90-minute
