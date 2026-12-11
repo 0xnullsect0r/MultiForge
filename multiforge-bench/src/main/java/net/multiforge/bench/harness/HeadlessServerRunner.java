@@ -58,7 +58,9 @@ import java.util.stream.Stream;
 public final class HeadlessServerRunner implements AutoCloseable {
 
     private static final Duration RCON_BOOT_TIMEOUT = Duration.ofSeconds(300);
-    private static final Duration RCON_IO_TIMEOUT = Duration.ofSeconds(30);
+    // A modpack's synchronous terrain generation (a /tp into fresh ATM 11 terrain) can
+    // hold the server thread past 30 s on stock NeoForge as well: -PrconTimeout=<seconds>.
+    private static final Duration RCON_IO_TIMEOUT = Duration.ofSeconds(Long.getLong("bench.rconTimeout", 30));
     private static final Duration JVM_EXIT_TIMEOUT =
             Duration.ofMinutes(20); // saving a world 100 bots explored takes minutes
     private static final String RCON_PASSWORD = "multiforge";
@@ -446,6 +448,11 @@ public final class HeadlessServerRunner implements AutoCloseable {
         props.put("enable-rcon", "true");
         props.put("rcon.password", RCON_PASSWORD);
         props.put("rcon.port", String.valueOf(rconPort));
+        // -PmaxTickTime=<ms> (-1 turns Vanilla's watchdog off): placing soak bots far apart
+        // generates a heavy pack's terrain synchronously, and one /tp into fresh ATM 10
+        // terrain outlasted the 60 s default on its own, before any measured tick.
+        String maxTickTime = System.getProperty("bench.maxTickTime");
+        if (maxTickTime != null && !maxTickTime.isBlank()) props.put("max-tick-time", maxTickTime.trim());
         props.putAll(config.serverProperties());
         StringBuilder sb = new StringBuilder();
         props.forEach((k, v) -> sb.append(k).append('=').append(v).append('\n'));

@@ -77,6 +77,7 @@ include(
     "multiforge-testmods:legacy",
     "multiforge-testmods:slowtick",
     "multiforge-testmods:limbo",
+    "multiforge-testmods:channels",
 )
 
 // MultiForge patches under `multiforge-patches/<NN-group>/` are applied

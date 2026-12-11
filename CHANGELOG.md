@@ -1,5 +1,33 @@
 # CHANGELOG
 
+## v1.14.1 - Busy regions stay parallel; fewer enderman hand-offs
+
+**Recommended for modpack servers** (All the Mods 10 especially). A 90-minute
+All the Mods 10 8.7 soak with 16 players in 17 regions, same load before and
+after: mean tick 47.9 → 29.7 ms, p99 58.6 → 53.5 ms, region overruns 112 → 68,
+TPS over the last 10 minutes 19.4 → 20.0; the server thread's share of CPU
+fell from 43% to 29%.
+
+- **Busy regions are no longer moved onto the server thread.** A region whose
+  serial-lane hand-offs cost more than `serialLaneHotWaitMs` used to tick on
+  the server thread whatever its own work, so busy regions piled their whole
+  tick onto the one thread every region and the level share (210k such region
+  ticks in an hour). A region now moves there only when its hand-offs cost
+  more than its own tick, and goes back to a worker when they fall under half
+  of it (#171).
+- **`EnderManAngerEvent` is skipped for players who aren't looking.** NeoForge
+  posts it before Vanilla's view-cone test, for every player near every
+  enderman on every check; on a region worker each post waited for the server
+  thread when a mod listened (BWG, Undergarden, Occultism and Curios in
+  ATM10). A region worker now skips the post for a player outside the cone,
+  where Vanilla answers "not looking" whatever the listeners say (#169).
+- **Diagnostics:** `-Dmultiforge.violations.stacks=true` attaches the calling
+  stack to each logged ownership warning, to find which mod reached the site
+  (#170).
+- **Bench:** modded-block churn uses only placeable blocks and clears each
+  slot first, `-PmaxTickTime`, and `console` boots a modpack for stock
+  comparisons (#161, #162, #164, #166).
+
 ## v1.14.0 - NeoForge 21.1.268: All the Mods 10 8.7 runs
 
 **Upgrade if you want All the Mods 10 8.7**, or any mod that needs NeoForge

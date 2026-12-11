@@ -545,6 +545,60 @@ public class RegionTickBehaviourTests {
         });
     }
 
+    private static final java.util.concurrent.atomic.AtomicInteger ANGER_POSTS = new java.util.concurrent.atomic.AtomicInteger();
+    private static final java.util.concurrent.atomic.AtomicBoolean ANGER_LISTENER = new java.util.concurrent.atomic.AtomicBoolean();
+
+    @GameTest(template = TestsMod.TEMPLATE_3x3, timeoutTicks = 300)
+    @TestHolder(description = {
+            "On a region worker, EnderManAngerEvent is not posted for a player outside the enderman's view cone",
+            "(Vanilla answers false whatever listeners decide); a player looking at it still gets the event."
+    })
+    static void enderManAngerSkipsPlayersOutsideTheViewCone(final DynamicTest test) {
+        test.onGameTest(helper -> {
+            MultiThreadedSchedulerHost host = MultiForgeRegionizedRuntime.current();
+            helper.assertTrue(host != null, "runtime must be installed");
+            if (ANGER_LISTENER.compareAndSet(false, true)) {
+                net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+                        (net.neoforged.neoforge.event.entity.living.EnderManAngerEvent e) -> ANGER_POSTS.incrementAndGet());
+            }
+            net.minecraft.server.level.ServerLevel level = helper.getLevel();
+            BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+            net.minecraft.world.entity.monster.EnderMan enderMan = helper.spawn(EntityType.ENDERMAN, new BlockPos(1, 1, 1));
+            enderMan.setNoAi(true);
+            net.minecraft.world.entity.player.Player player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+            player.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() - 3.5, 0, 0);
+            java.util.concurrent.atomic.AtomicReference<String> outcome = new java.util.concurrent.atomic.AtomicReference<>();
+            helper.startSequence()
+                    .thenExecute(() -> host.taskQueue().queueChunkTask(level.mfWorldRef(), pos.getX() >> 4, pos.getZ() >> 4, () -> {
+                        if (!(Thread.currentThread() instanceof net.multiforge.runtime.region.RegionWorkerThread)) {
+                            outcome.set("skip");
+                            return;
+                        }
+                        ItemStack none = ItemStack.EMPTY;
+                        // Facing away (yaw 180 looks toward -Z; the enderman is at +Z).
+                        player.setYRot(180.0F);
+                        player.setXRot(0.0F);
+                        int before = ANGER_POSTS.get();
+                        boolean awaySuppressed = net.neoforged.neoforge.common.CommonHooks.shouldSuppressEnderManAnger(enderMan, player, none);
+                        int afterAway = ANGER_POSTS.get();
+                        // Looking straight at its eyes.
+                        player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, enderMan.getEyePosition());
+                        net.neoforged.neoforge.common.CommonHooks.shouldSuppressEnderManAnger(enderMan, player, none);
+                        int afterLook = ANGER_POSTS.get();
+                        if (awaySuppressed) outcome.set("a player facing away was suppressed");
+                        else if (afterAway != before) outcome.set("the event was posted for a player facing away");
+                        else if (afterLook != afterAway + 1) outcome.set("the event was not posted for a player looking at the enderman");
+                        else outcome.set("ok");
+                    }))
+                    .thenWaitUntil(() -> helper.assertTrue(outcome.get() != null, "worker task has not run yet"))
+                    .thenExecute(() -> {
+                        if (!"skip".equals(outcome.get())) helper.assertTrue("ok".equals(outcome.get()), outcome.get());
+                        enderMan.discard();
+                    })
+                    .thenSucceed();
+        });
+    }
+
     @GameTest(template = TestsMod.TEMPLATE_3x3, timeoutTicks = 300)
     @TestHolder(description = {
             "Every tick of a block entity from a serial package (Mekanism by default) reached on a region worker",

@@ -21,7 +21,10 @@ RCON, the game port (protocol bots) and its console log.
 Installs live under `multiforge-bench/build/server/<flavour>/` and are
 reused until the installer changes. `-Pworkers=<n>` sets
 `-Dmultiforge.workers` (a stock server ignores it); `-PextraJvmArgs="…"`
-adds server JVM flags.
+adds server JVM flags. `-PrconTimeout=<seconds>` (default 30) raises the
+harness's RCON timeout, which a modpack's synchronous terrain generation can
+exceed on stock NeoForge too (a `/tp` into fresh ATM 11 terrain). `-PmaxTickTime=<ms>` sets the server's `max-tick-time` (`-1` turns Vanilla's
+watchdog off), for soaks whose bot placement generates heavy terrain synchronously.
 
 ## Tasks
 

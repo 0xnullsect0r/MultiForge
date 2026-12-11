@@ -1,4 +1,4 @@
-# Handoff: where MultiForge stands (2026-12-10, updated during the ATM11 alpha.4 cycle)
+# Handoff: where MultiForge stands (2026-12-10, updated after v1.14.0)
 
 Written for the next agent (Jarvis / Claude Code). Rebuilt from the ZCode "MultiForge" session
 (last run 2026-12-08) and ZCode's project notes. ZCode ran on GLM; from here on work happens in
@@ -7,7 +7,7 @@ Claude Code. House rules are in CLAUDE.md, CONTRIBUTING.md and RELEASING.md; thi
 ## The two release lines
 | Line | Branch | Tags | Latest |
 |---|---|---|---|
-| Minecraft 1.21.1 (ATM10) | `develop` → `main` (PRs, required checks on `main`) | `v1.X.Y` | **v1.13.2** (2026-12-10) |
+| Minecraft 1.21.1 (ATM10) | `develop` → `main` (PRs, required checks on `main`) | `v1.X.Y` | **v1.14.0** (2026-12-10, NeoForge 21.1.268) |
 | Minecraft 26.1.2 (ATM11) | `port/26.1.2` (worktree `~/MultiForge-port`) | `mc26.1.2-v2.X.Y-alpha.N` | **mc26.1.2-v2.0.0-alpha.5** (2026-12-10, prerelease) |
 
 The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches built on it) into
@@ -61,8 +61,8 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   kubejs, defaultconfigs, local, datapacks, run.sh, server.properties, json lists) and
   `incremental-since-2026-12-08_19-05.tar.zst` (every file changed after Crafty's full backup
   `backups/c27b8b65…/baa6f21c…/2026-12-08_19-10-13.zip`). MultiForge rollback: updater `--rollback`.
-- **ATM10 8.7 is blocked:** Curios 9.6.1 and Compact Machines 7.0.89 need NeoForge ≥ 21.1.265 /
-  21.1.267. Moving the fork 21.1.251 → 21.1.268 is now needed to follow the pack.
+- **ATM10 8.7 was blocked** (Curios 9.6.1 / Compact Machines 7.0.89 need NeoForge ≥ 21.1.265 /
+  21.1.267); **unblocked by v1.14.0** (below). The live server is still ATM10 8.6 on v1.13.1.
 
 ## ATM11 / 26.1 work (2026-12-10, Claude Code, autonomous run)
 - **Gap audit 1.21.1 → 26.1.** Since the port branched (8eb2d20c) five develop fixes were missing
@@ -128,18 +128,115 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   (reference for the 21.1.268 rebase) and `origin/release/1.21.x` (the port's branch point).
   Issues are disabled on the repo.
 
+## v1.14.0: fork on NeoForge 21.1.268 (2026-12-10, Claude Code, autonomous run)
+- **Homies reports / issues:** none exist. Jarvis's Homies watcher writes to
+  `~/Projects/homies-reports/<date>-<id>/` on AriPC; that directory has never been created, and
+  GitHub issues are disabled on the repo. Work came from this file's priorities instead.
+- **Fork rebase 21.1.251 → 21.1.268** (#155): NeoForge's `1.21.1` branch has no per-build tags;
+  the build number is the branch's commit count (base `6c69a6559` = 9600 commits = .251,
+  `2ffbdab6d` = 9617 = .268). Applied `git diff 6c69a6559 2ffbdab6d` with
+  `git apply -p1 --directory=upstream/neoforge-1.21.1 --reject`: one reject (`tests/build.gradle`),
+  none in MultiForge's patch set. The fork's own Gradle moved to 9.8.1 (upstream); MultiForge pins
+  the wrapper's `distributionSha256Sum`, so that line had to be updated (to gradle.org's published
+  value). The outer build stays on Gradle 8. Note `testframework/.../AbstractTest.java.rej` is a
+  stale file committed with the original vendoring, not from this rebase.
+- Verified: 240/240 GameTests hybrid + strict (CI floor 216 → 240), parity gate PASS vs stock
+  21.1.268 at 1/4 workers, ATM10 8.7 (468 mods) boots like stock (same 101 pack ERROR lines,
+  0 refused mods). **Released v1.14.0** (#156, #157, tag on main c4aa94fa); release-candidate
+  nightly green incl. the updater moving 1.13.2 → 1.14.0; a fresh install boots.
+- ATM10 8.7 server files: `https://mediafilez.forgecdn.net/files/10130/202/ServerFiles-8.7.zip`
+  (sha256 `328782f7…b9960`), unpacked at `~/mf-packs/atm10-8.7`. CurseForge file ids come from
+  `https://api.cfwidget.com/minecraft/modpacks/all-the-mods-10` (client zips only; the server pack
+  is an "additional file" with a nearby id, path `files/<id/1000>/<id%1000 unpadded>/<name>`).
+- **Bench tooling backported to 1.21.1** (#159): tolerant bot codec, `-PrconTimeout`,
+  `-PmodBlocks`, `-Pwalk=false`, and NeoForge negotiation + the `mftest_channels` fixture (1.21.1's
+  handshake has the same shape for bots). First real-bot ATM10 run (v1.14.0, 12 stationary bots,
+  spread 3000, modded-block churn, 10 min): 12/12 joined, 13 regions, 19.4 TPS, 20.8 ms mean,
+  0 ownership violations, clean stop.
+- **Perf follow-up (ATM10):** 1.44M serial-lane posts in that run, led by XyCraft Machines'
+  `CollectorBlockEntity.onItemTick` on XyCraft's own `ItemEntityTickEvent` (fired every item-entity
+  tick; 6.2M dispatches). The body reads XyCraft's per-level `FastVolumeLookup` and inserts into
+  collector block entities possibly in other regions, so it must stay serial; the cost is the
+  hand-off even when its game-time throttle returns at once. Options: a `deferred`-style mode
+  (exists on the 26.1 line only, #152) is not safe here because the listener edits the item entity
+  and the collector; better would be posting the event on the server thread only for items near a
+  collector, which needs XyCraft's cooperation or a targeted patch. Next hot spots:
+  `EnderManAngerEvent` (1.5M), `EntityConstructing` (845k), Curios (819k).
+- Dependabot #158 (awaitility 4.4.0, test-only) merged.
+
+## ATM10 8.7 soak on v1.14.0 (2026-12-10)
+- **A clean hour.** `/tmp/run-atm10-soak.sh` shape: `:multiforge-bench:swarm -Pplayers=16
+  -Pticks=72000 -Pspread=3500 -PrenderDistance=6 -PrconTimeout=240 -PmaxTickTime=-1 -PmodBlocks=true
+  -PmodBlockPeriodMs=1000 -Pwalk=false -PmodpackDir=~/mf-packs/atm10-8.7 -PextraJvmArgs=-Xmx20G`
+  with `-Pinstaller` = the v1.14.0 release installer. Run 5: 16/16 bots connected all hour, 17 regions,
+  28,394 modded blocks churned, 0 ownership violations, 0 limbo, clean stop; 15.0 TPS over the last
+  10 minutes (60 ms mean), 136 region overruns.
+- **Four earlier runs stopped on mod bugs the churn exposed, none MultiForge's**, each reproduced on
+  stock 21.1.268 with `:multiforge-bench:console -Pserver=stock -PmodpackDir=…` (#162) or Vanilla's own
+  `validateBlockState`: EvilCraft display stand NPE (bare stand ticks), Copycats `wrapped_copycat`
+  and SFM test block (block entity rejects its own block), Draconic chaos crystal leaving its block
+  entity under a Reliquary pedestal (ClassCastException). The churn now uses only blocks with an item
+  model, clears each slot to air first, and skips those blocks (#164, #166; 26.1: #165, #167).
+  `-PmaxTickTime=-1` (#161) keeps the watchdog from killing soaks during bot placement, where a
+  `/tp` into fresh ATM10 terrain generates synchronously for >60 s (stock too).
+- **Perf follow-up:** XyCraft's `ItemEntityTickEvent` is already *deferred* on this line (27.7M
+  deferred posts/hour; the `event.dispatch.serial.*` probes count them again when they run on the
+  lane, so read `event.dispatch.deferred*` too). Real worker waits: 5.2M hand-offs/hour, led by
+  `EnderManAngerEvent` (BWG, Undergarden, Occultism, Curios listeners; Undergarden's sets targets on
+  nearby endermen, so it cannot go to the region as is), `EntityConstructing` (Curios,
+  PneumaticCraft). TPS fell from ~19 (10-min run) to 15 over the hour; next step is a spark profile
+  saved locally (`spark profiler start … --save-to-file`, no upload) during a soak to split server
+  thread time between deferred posts, the bench's ~32 RCON commands/s, and region overruns.
+
+## ATM11 0.17.0-beta on alpha.5 (2026-12-10)
+- ATM11 **0.17.0-beta** (2026-12-09, 310 mods, same NeoForge 26.1.2.130: no rebase needed; adds
+  Extended Crafting, Packing Tape, Dank Storage, RFTools Storage…). Server files:
+  `https://mediafilez.forgecdn.net/files/10158/395/ServerFiles-0.17.0-beta.zip` (sha256
+  `239892bd…f8d2af`), unpacked at `~/mf-packs/atm11-0.17.0-beta`.
+- 30-minute churn swarm on the alpha.5 release installer (16 stationary bots, spread 3500, churn 1 s,
+  `-PmaxTickTime=-1`): 16/16 connected throughout, 16 regions, 19.1 TPS (29.6 ms mean), 21,254 modded
+  blocks set, 0 ownership violations, 0 limbo, clean stop. Pelican's ATM11 server (pack 0.16, alpha.2)
+  is untouched; moving it to 0.17 + alpha.5 is Ari's call.
+
+## ATM10 perf: hot regions, EnderManAngerEvent, violation stacks (2026-12-10)
+- **Homies:** `~/Projects/homies-reports` created, still empty. On the Jarvis VM (`ssh
+  jarvis@100.104.112.17`) `jarvis.db` has no `homies_reports` table and `db.py` doesn't define it;
+  the journal shows only "Homies guild detected". Reported to Jarvis; it's Jarvis code.
+- **Profile** (90-min ATM10 8.7 soak on v1.14.0, JFR `settings=profile` 30 min, local only; parse
+  with `jfr print --events jdk.ExecutionSample --stack-depth 12 | ~/mf-tools/jfr_stream.py` or
+  `jfr_callers.py` — never `--json`, which was 28.8 GB): the server thread was 43% of all samples,
+  each of 32 workers 2–3%. 210k region ticks ran on it as **hot** regions
+  (`region-tick.inline.hot`): the rule moved any region whose serial-lane hand-offs cost > 5 ms for
+  20 ticks, whatever its own compute. **#171**: a region now goes hot only when its hand-offs also
+  exceed its own tick time, and goes back when they fall under ¼ of the threshold or ½ its own time.
+- **#169**: NeoForge 1.21.1 posts `EnderManAngerEvent` before Vanilla's view-cone test for every
+  player near every enderman each check (6.1M dispatches/hour). On a region worker the post is now
+  skipped for a player outside the cone (Vanilla answers false then). 26.1 already posts after the
+  look check, so the port needs nothing.
+- **#170**: `-Dmultiforge.violations.stacks=true` attaches the calling stack to logged violations.
+  It traced the soak's `addFreshEntity` reroutes into chunk [0, 0] to Ice and Fire's
+  `SeaSerpentEntity.updateScale`, which adds its part entities before positioning them (they move
+  to the serpent on their next tick). The reroute is correct; it's a mod quirk, not a MultiForge bug.
+- **Result** (same 90-min soak and JFR window, develop e7b839ee vs v1.14.0): server thread 43.2% →
+  29.4% of CPU samples, region ticks on it 27.2% → 0.0% (`region-tick.inline.hot` 209,969 → 0),
+  mean tick 47.9 → 29.7 ms, p99 58.6 → 53.5 ms, overruns 112 → 68, TPS (last 10 min) 19.4 → 20.0;
+  0 ownership violations and clean stop in both. What's left on the server thread is Vanilla chunk
+  management (`processUnloads`, chunk saves, `tickChunks`).
+- The bench's RCON client opens a connection per command (≈22 thread starts/s on the server during
+  a churn soak); bench-side overhead worth fixing if soak numbers need to be tighter.
+
 ## Open work (in rough priority)
 1. **In-game check** on the live ATM10 server (needs a player): Pollen Sieve into an Advanced
-   Beehive, and Mekanism multiblocks forming and running. Fork rebase to NeoForge 21.1.268 for
-   ATM10 8.7. Backport #132 to the 26.1 line.
+   Beehive, and Mekanism multiblocks forming and running. Moving the live server to ATM10 8.7 on
+   v1.14.0 (Ari's call; same recipe as below, pack files from `~/mf-packs/atm10-8.7`).
    `multiforge-update.sh` is byte-identical in v1.12.9 and v1.13.0 (sha256 `6b223ccf…0e353`).
 2. ATM11 on Pelican is on alpha.2; moving it to alpha.5 and a real-player playtest are Ari's call.
    Next ATM11 work: a swarm wide enough to form several regions (spread ≥ 2048, maybe
    `-PregionSize`) to hunt cross-region bugs; ATM11 0.16.0-beta's 305 mods include AE2, RS,
    Integrated Dynamics, XNet, Pipez, LaserIO, SFM, Powah (no Mekanism yet).
 3. Next candidates noted by ZCode, not started: Phase 1 group-by-group patch port onto the 26.1
-   tree; fork drift 21.1.251 → 21.1.268 on the 1.21.1 line; Dependabot PRs #112–#116 and #73
-   (outer Gradle 9 was held on purpose); long soaks.
+   tree; outer Gradle 9 / Spotless 8 (held on purpose); long soaks; the ATM10 serial-lane hot
+   spots above.
 
 ## Deployments
 - **Live ATM10** (production, players): Crafty 4.10.8 server "ATM 10"
