@@ -13,12 +13,13 @@
   `EntityConstructing` listeners only touch the new entity, so they run on the
   region instead of handing off to the server thread (4.5M hand-offs in a
   45-minute All the Mods 10 soak) (#178).
-- **A mod's thread-unsafe collection no longer crashes world generation.** An
-  event listener that throws `ConcurrentModificationException` (MFFS's spawn
-  check, reading its frequency grid while a region changes it, crashed an
-  All the Mods 10 server with "Exception generating new chunk") is run again,
-  and skipped for that event with an `event.listener-cme` warning if it keeps
-  failing (#187).
+- **A mod's thread-unsafe collection no longer crashes world generation.**
+  MFFS's spawn check iterates its frequency grid while another thread changes
+  it; with walking players in All the Mods 10 that crashed the server with
+  "Exception generating new chunk", on stock NeoForge too. An event listener
+  that throws `ConcurrentModificationException` is now run again, and skipped
+  for that event with an `event.listener-cme` warning if it keeps failing
+  (#187).
 - **The updater repoints Pelican's `unix_args.txt`.** The Pelican egg starts
   the server through a `unix_args.txt` symlink in the server root; after an
   update or rollback it pointed at the parked version and the server would not
