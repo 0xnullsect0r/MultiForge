@@ -390,6 +390,18 @@ public final class EventTypeDomainMap {
         audited(
                 "be.florens.expandability.api.forge.LivingFluidCollisionEvent",
                 "artifacts.neoforge.event.ArtifactHooksNeoForge");
+        // Entity constructor (NeoForge EntityEvent.EntityConstructing): fired for every
+        // entity built, before it is in any level, so a listener that only touches that
+        // entity is region-local. Curios (15.0.0 on 26.1, CuriosCommonEvents; 9.x on
+        // 1.21.1, CuriosEventHandler) calls loadDatapacks() on the new entity's own
+        // curios inventory; PneumaticCraft posts DroneConstructingEvent for a drone and
+        // otherwise does nothing. In ATM 10 these were 4.5M serial-lane dispatches in a
+        // 45-minute 16-player soak. Any other mod's listener keeps the serial lane.
+        audited(
+                "net.neoforged.neoforge.event.entity.EntityEvent$EntityConstructing",
+                "top.theillusivec4.curios.common.CuriosCommonEvents",
+                "top.theillusivec4.curios.common.event.CuriosEventHandler",
+                "me.desht.pneumaticcraft.common.event.MiscEventHandler");
         // Lionfishapi EntityMixin.fluidCollision: the entity standing on a fluid.
         audited(
                 "com.github.L_Ender.lionfishapi.server.event.StandOnFluidEvent",

@@ -205,9 +205,14 @@ the event.
 | relics `api.events.relic.GatherRelicTemplateCacheKeyEvent` | relics `RankHandler` |
 | expandability `api.forge.LivingFluidCollisionEvent` | artifacts `ArtifactHooksNeoForge` |
 | lionfishapi `server.event.StandOnFluidEvent` | cataclysm `ServerEventHandler` |
+| NeoForge `event.entity.EntityEvent$EntityConstructing` | curios `CuriosCommonEvents` (26.1) and `CuriosEventHandler` (1.21.1); pneumaticcraft `MiscEventHandler` |
 
 Audited against relics 0.12.8, reliquified_artifacts 1.0.8, artifacts 13.2.3
-(expandability 12.0.0), lionfishapi 3.1 and cataclysm 3.33. `[events] "<class>"
+(expandability 12.0.0), lionfishapi 3.1, cataclysm 3.33, curios 9.6.1 and 15.0.0
+and pneumaticcraft 8.2.24. `EntityConstructing` is NeoForge's, posted from every
+entity's constructor before the entity is in any level: Curios loads the new
+entity's own curios inventory and PneumaticCraft posts its drone event for a
+drone; in ATM 10 they were 4.5M serial-lane dispatches in a 45-minute soak. `[events] "<class>"
 = "serial"` puts one back on the lane for every listener; `[mods] relics =
 "legacy"` does it for all of a mod's listeners.
 
