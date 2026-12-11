@@ -1,5 +1,60 @@
 # CHANGELOG
 
+## mc26.1.2-v2.0.0-alpha.7 — Minecraft 26.1.2
+
+**Still alpha. Not for important worlds.** Use it only on a world you can lose.
+Loading a 1.21.1 world in 26.1.2 upgrades it permanently. Needs Java 25 and a
+pinned release (`MF_VERSION=mc26.1.2-v2.0.0-alpha.7`): `latest` stays on the
+1.21.1 line, and this prerelease is never offered to 1.21.1 servers.
+
+Install into a new, empty server directory:
+
+```
+curl -fsSL https://github.com/0xnullsect0r/MultiForge/releases/download/mc26.1.2-v2.0.0-alpha.7/multiforge-update.sh | MF_VERSION=mc26.1.2-v2.0.0-alpha.7 JAVA_HOME=/path/to/jdk-25 sh
+```
+
+### What changed since alpha.6
+
+- **Player movement costs the server thread less.** Every move packet updates
+  entity tracking for the entities near the player; MultiForge looked up each
+  chunk in view separately (625 at view distance 10) and now does one range
+  lookup per section column. On an 8-core Pelican server running All the Mods
+  11 with 20 walking players this had been 39% of the server thread, and
+  feeding multi-second stalls; on a 40-player swarm the time there fell 42%
+  (#184).
+- **Fewer worker waits when entities are built.** Curios' `EntityConstructing`
+  listener (CuriosCommonEvents in Curios 15) only touches the new entity and
+  now runs on the region (#181).
+- **A mod's thread-unsafe collection no longer crashes world generation.**
+  MFFS's spawn check iterates its frequency grid while another thread changes
+  it; with walking players in All the Mods 10 that crashed the server with
+  "Exception generating new chunk", on stock NeoForge too. An event listener
+  that throws `ConcurrentModificationException` is now run again, and skipped
+  for that event with an `event.listener-cme` warning if it keeps failing
+  (#188).
+- **The updater repoints Pelican's `unix_args.txt`.** The modpack egg starts
+  the server through a `unix_args.txt` symlink in the server root; after an
+  update or rollback it pointed at the parked version and the server would not
+  start (#180).
+- **Bench:** `externalSwarm` points protocol bots at a server the bench does
+  not own, such as a panel-hosted test server (#182).
+
+### What has been tested
+
+- All 283 required GameTests pass, with every region on a worker, in hybrid
+  and in strict mode.
+- All the Mods 11 **0.17.0-beta** on a Pelican panel server (8 cores, Wings,
+  modpack egg): boots, 20 protocol bots join through NeoForge negotiation,
+  walk, place and break blocks. World generation runs at stock NeoForge's
+  speed (Chunky, same pack and seed, 8 CPUs: 40.0 vs 39.3 chunks/s).
+- The alpha.6 soak (All the Mods 11 0.17.0-beta, 16 bots, 90 minutes, 20.0
+  TPS, no ownership violation) still stands.
+
+### What has not been tested
+
+- Real players on any modpack, and worlds with real history.
+- Upgrading a world from 1.21.1. Do not do this with an alpha.
+
 ## mc26.1.2-v2.0.0-alpha.6 — Minecraft 26.1.2
 
 **Still alpha. Not for important worlds.** Use it only on a world you can lose.
