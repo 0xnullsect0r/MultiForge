@@ -262,6 +262,13 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   `port/26.1.2` 9742f6e2); both release-candidate nightlies green. Pelican updated alpha.6 → alpha.7
   with the release's `multiforge-update.sh`, which repointed `unix_args.txt` itself; panel variable
   `MULTIFORGE_VERSION` set to 2.0.0-alpha.7.
+- **alpha.7 on Pelican, 20 walking bots** on the pregenerated world (two rings, 1900/900 blocks):
+  no crash, no disconnects, 2,000 blocks placed/broken; 9 regions on workers, overworld 9.3 TPS
+  (107 ms) because bots wandered into one 63-section region (82 ms p50) that one worker must tick;
+  the container used only ~2 of 8 cores. Idle it runs 20 TPS at ~4 ms. Natural spawning is the
+  biggest per-region cost. Afterwards the server was put back for real players: `online-mode`,
+  secure profiles and whitelist as before (`/root/backups/atm11-server.properties.orig`), bot
+  whitelist entries and `mftest-channels` removed; Chunky stays installed.
 - Measured: worldgen throughput is at parity with stock (ATM11, Chunky, 8 CPUs: 40.0 vs 39.3
   cps). ATM10 with **walking** bots (all earlier soaks used `walk=false`) is worldgen-bound: 16
   bots walking into fresh terrain need ~56 chunks/s; v1.14.1 managed 5.2 TPS there. Results in
