@@ -25,11 +25,13 @@ curl -fsSL https://github.com/0xnullsect0r/MultiForge/releases/download/mc26.1.2
 - **Fewer worker waits when entities are built.** Curios' `EntityConstructing`
   listener (CuriosCommonEvents in Curios 15) only touches the new entity and
   now runs on the region (#181).
-- **A mod's thread-unsafe collection no longer crashes world generation.** An
-  event listener that throws `ConcurrentModificationException` (MFFS's spawn
-  check reading its frequency grid while a region changes it; MFFS is in All
-  the Mods 11) is run again, and skipped for that event with an
-  `event.listener-cme` warning if it keeps failing (#188).
+- **A mod's thread-unsafe collection no longer crashes world generation.**
+  MFFS's spawn check iterates its frequency grid while another thread changes
+  it; with walking players in All the Mods 10 that crashed the server with
+  "Exception generating new chunk", on stock NeoForge too. An event listener
+  that throws `ConcurrentModificationException` is now run again, and skipped
+  for that event with an `event.listener-cme` warning if it keeps failing
+  (#188).
 - **The updater repoints Pelican's `unix_args.txt`.** The modpack egg starts
   the server through a `unix_args.txt` symlink in the server root; after an
   update or rollback it pointed at the parked version and the server would not
