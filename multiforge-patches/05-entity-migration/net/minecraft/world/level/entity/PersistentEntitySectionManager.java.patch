@@ -269,22 +269,22 @@
 +     * whole level.
 +     */
 +    public List<T> mfEntitiesInChunks(int minX, int minZ, int maxX, int maxZ) {
-+        List<T> found = new java.util.ArrayList<>();
++        // One sorted-set range per section column, as Vanilla's getEntities(AABB) does,
++        // not one stream per chunk: ChunkMap asks this on every player move, for every
++        // chunk in view (625 at view distance 10). The box is inset 2 blocks because
++        // forEachAccessibleNonEmptySection widens it by 2 (4 below).
++        PersistentEntitySectionManager.MfSectionCollector<T> found = new PersistentEntitySectionManager.MfSectionCollector<>();
++        net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(
++                SectionPos.sectionToBlockCoord(minX) + 2.0,
++                -3.0E7,
++                SectionPos.sectionToBlockCoord(minZ) + 2.0,
++                SectionPos.sectionToBlockCoord(maxX) + 13.0,
++                3.0E7,
++                SectionPos.sectionToBlockCoord(maxZ) + 13.0);
 +        synchronized (this.mfLock) {
-+            for (int x = minX; x <= maxX; x++) {
-+                for (int z = minZ; z <= maxZ; z++) {
-+                    java.util.Iterator<EntitySection<T>> sections =
-+                            this.sectionStorage.getExistingSectionsInChunk(ChunkPos.asLong(x, z)).iterator();
-+                    while (sections.hasNext()) {
-+                        EntitySection<T> section = sections.next();
-+                        if (section.isEmpty() || !section.getStatus().isAccessible()) continue;
-+                        java.util.Iterator<T> entities = section.getEntities().iterator();
-+                        while (entities.hasNext()) found.add(entities.next());
-+                    }
-+                }
-+            }
++            this.sectionStorage.forEachAccessibleNonEmptySection(box, found);
 +        }
-+        return found;
++        return found.entities;
 +    }
 +
      public boolean canPositionTick(BlockPos p_202168_) {
@@ -572,7 +572,7 @@
          }
      }
  
-@@ -479,4 +675,19 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
+@@ -479,4 +675,31 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
          PENDING,
          LOADED;
      }
@@ -583,6 +583,18 @@
 +     * lambda methods in source order, so a lambda added here would renumber
 +     * Vanilla's, and mixins that target those by name would fail to apply.
 +     */
++    /** MultiForge: collects the entities of the sections it is given (mfEntitiesInChunks). */
++    static final class MfSectionCollector<T extends EntityAccess> implements net.minecraft.util.AbortableIterationConsumer<EntitySection<T>> {
++        final List<T> entities = new java.util.ArrayList<>();
++
++        @Override
++        public net.minecraft.util.AbortableIterationConsumer.Continuation accept(EntitySection<T> section) {
++            java.util.Iterator<T> it = section.getEntities().iterator();
++            while (it.hasNext()) this.entities.add(it.next());
++            return net.minecraft.util.AbortableIterationConsumer.Continuation.CONTINUE;
++        }
++    }
++
 +    static final class MfLambdas {
 +        private MfLambdas() {}
 +
