@@ -7,8 +7,8 @@ Claude Code. House rules are in CLAUDE.md, CONTRIBUTING.md and RELEASING.md; thi
 ## The two release lines
 | Line | Branch | Tags | Latest |
 |---|---|---|---|
-| Minecraft 1.21.1 (ATM10) | `develop` → `main` (PRs, required checks on `main`) | `v1.X.Y` | **v1.14.0** (2026-12-10, NeoForge 21.1.268) |
-| Minecraft 26.1.2 (ATM11) | `port/26.1.2` (worktree `~/MultiForge-port`) | `mc26.1.2-v2.X.Y-alpha.N` | **mc26.1.2-v2.0.0-alpha.5** (2026-12-10, prerelease) |
+| Minecraft 1.21.1 (ATM10) | `develop` → `main` (PRs, required checks on `main`) | `v1.X.Y` | **v1.14.1** (2026-12-10, NeoForge 21.1.268) |
+| Minecraft 26.1.2 (ATM11) | `port/26.1.2` (worktree `~/MultiForge-port`) | `mc26.1.2-v2.X.Y-alpha.N` | **mc26.1.2-v2.0.0-alpha.6** (2026-12-11, prerelease) |
 
 The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches built on it) into
 `develop`/`main`.** Fixes move between the lines as backports.
@@ -224,6 +224,19 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   management (`processUnloads`, chunk saves, `tickChunks`).
 - The bench's RCON client opens a connection per command (≈22 thread starts/s on the server during
   a churn soak); bench-side overhead worth fixing if soak numbers need to be tighter.
+
+## v1.14.1 and alpha.6 (2026-12-10/11)
+- **Released v1.14.1** (#173 bump, #174 develop → main, tag on main 91d2988c): #169, #170, #171 and
+  bench #161–#166. Release-candidate nightly green; a fresh install boots as 1.14.1.
+- **#175** ported #170 and #171 to `port/26.1.2` (#169 isn't needed there). ATM11 0.17.0-beta,
+  90-min soak on that build (16 bots / 16 regions / churn 1 s, `/tmp/run-atm11-soak.sh`): 20.0 TPS,
+  20.8 ms mean, p99 34.7 ms, 3 overruns, 79,775 modded blocks, 0 violations, clean stop, no hot
+  regions. **Released mc26.1.2-v2.0.0-alpha.6** (#176, tag on `port/26.1.2` a6361157); branch nightly green, a fresh install boots on JDK 25.
+- Bench scripts and results now live in `~/mf-tools` (`soak-atm10.sh <installer> <tag> <ticks>
+  [jvm args]`, JFR parsers) and `~/mf-results`; `/tmp` is wiped on reboot. The Homies queue
+  (`~/Projects/homies-reports`) was still empty on 2026-12-11.
+- Not done, on purpose: the bench's RCON client reconnecting per command (documented design; the
+  vanilla server handles it; cheap next to a 50 ms tick).
 
 ## Open work (in rough priority)
 1. **In-game check** on the live ATM10 server (needs a player): Pollen Sieve into an Advanced
