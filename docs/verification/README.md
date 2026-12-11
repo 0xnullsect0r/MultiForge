@@ -48,6 +48,7 @@ clients: they log in, walk, place and break blocks over the real protocol.
 | Modpack MSPT (sprint) | `./gradlew :multiforge-bench:atm10 -PmodpackDir=<dir>` or `-PmodpackUrl=<zip> -PmodpackSha256=<hex>` |
 | Player swarm (real time) | `./gradlew :multiforge-bench:swarm -Pplayers=20 [-Pspread=512] [-Pticks=6000] [-Pserver=stock]` |
 | X.8 strict-mode swarm | `./gradlew :multiforge-bench:x8StrictSwarm [-Pplayers=100] [-Pticks=72000]` |
+| Bots against a running server (a panel test server; offline mode, `allow-flight=true`, bots whitelisted; `mftest-channels` in its mods for a pack) | `./gradlew :multiforge-bench:externalSwarm -Phost=<ip> [-Pport=25565] [-Pplayers=10] [-Pminutes=30] [-Pchannels=<its multiforge-bench-channels.txt>]` |
 | Interactive server | `./gradlew :multiforge-bench:console` (stdin lines go to RCON) |
 
 Every bench task takes `-PoutputFile=<json>` and `-PbootLog=<log>`.

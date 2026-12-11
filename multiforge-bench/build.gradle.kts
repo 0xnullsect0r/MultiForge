@@ -231,6 +231,19 @@ tasks.register<JavaExec>("swarm") {
     }
 }
 
+// Protocol bots against a server the bench does not own (a panel test server):
+// no boot, no commands, just players for -Pminutes. The server must be offline-mode.
+tasks.register<JavaExec>("externalSwarm") {
+    description = "Bots against a running server: -Phost [-Pport=25565] [-Pplayers=10] [-Pminutes=30] " +
+            "[-Pchannels=<multiforge-bench-channels.txt>] [-Pwalk=true] [-PblockWork=false] [-PrenderDistance=8] [-PbotPrefix=mfbot]."
+    group = "verification"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("net.multiforge.bench.harness.ExternalSwarm")
+    listOf("host", "port", "players", "minutes", "channels", "walk", "blockWork", "renderDistance", "botPrefix").forEach { prop ->
+        (project.findProperty(prop) as String?)?.let { systemProperty("bench.$prop", it) }
+    }
+}
+
 // Phase X.8: the strict-mode swarm — 100 protocol bots for 60 minutes with
 // -Dmultiforge.mode=strict; fails on any ownership violation or region
 // overrun. A preset of `swarm`; override -Pplayers / -Pticks for a shorter run.
