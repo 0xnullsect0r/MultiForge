@@ -69,6 +69,18 @@ class EventTypeDomainMapTest {
     }
 
     @Test
+    void entityConstructingIsRegionLocalOnlyForTheAuditedListeners() {
+        assertThat(EventTypeDomainMap.auditedListeners(
+                        "net.neoforged.neoforge.event.entity.EntityEvent$EntityConstructing"))
+                .contains(java.util.Set.of(
+                        "top.theillusivec4.curios.common.event.CuriosEventHandler",
+                        "me.desht.pneumaticcraft.common.event.MiscEventHandler"));
+        // Not an unconditional default: any other mod's constructor listener keeps the lane.
+        assertThat(EventTypeDomainMap.entryFor("net.neoforged.neoforge.event.entity.EntityEvent$EntityConstructing"))
+                .isEmpty();
+    }
+
+    @Test
     void theModPerEntityEventsAreAuditedListenerByListenerAndXycraftIsDeferred() {
         assertThat(EventTypeDomainMap.auditedListeners(
                         "it.hurts.sskirillss.relics.api.events.utility.FluidCollisionEvent"))
