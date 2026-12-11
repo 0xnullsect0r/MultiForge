@@ -1,5 +1,49 @@
 # CHANGELOG
 
+## mc26.1.2-v2.0.0-alpha.6 — Minecraft 26.1.2
+
+**Still alpha. Not for important worlds.** Use it only on a world you can lose.
+Loading a 1.21.1 world in 26.1.2 upgrades it permanently. Needs Java 25 and a
+pinned release (`MF_VERSION=mc26.1.2-v2.0.0-alpha.6`): `latest` stays on the
+1.21.1 line, and this prerelease is never offered to 1.21.1 servers.
+
+Install into a new, empty server directory:
+
+```
+curl -fsSL https://github.com/0xnullsect0r/MultiForge/releases/download/mc26.1.2-v2.0.0-alpha.6/multiforge-update.sh | MF_VERSION=mc26.1.2-v2.0.0-alpha.6 JAVA_HOME=/path/to/jdk-25 sh
+```
+
+### What changed since alpha.5
+
+- **Busy regions stay on worker threads.** A region whose serial-lane
+  hand-offs cost more than `serialLaneHotWaitMs` used to move to the server
+  thread whatever its own work, piling its whole tick onto the thread every
+  region and the level share. It now moves only when its hand-offs cost more
+  than its own tick, and goes back when they fall under half of it. On the
+  1.21.1 line (v1.14.1) this took an All the Mods 10 soak's server thread from
+  43% to 29% of CPU (#175).
+- **Diagnostics:** `-Dmultiforge.violations.stacks=true` attaches the calling
+  stack to each logged ownership warning, to find which mod reached the site
+  (#175).
+- **Bench:** modded-block churn uses only placeable blocks and clears each slot
+  first, `-PmaxTickTime`, and `console` boots a modpack for stock comparisons
+  (#163, #165, #167).
+
+### What has been tested
+
+- All 283 required GameTests pass, with every region on a worker, in hybrid
+  and in strict mode.
+- All the Mods 11 **0.17.0-beta** (310 mods), 16 protocol bots in 16 separate
+  regions with a random modded block set beside each bot every second, 90
+  minutes: 20.0 TPS, 20.8 ms mean tick (p99 34.7 ms), 3 region overruns,
+  79,775 modded blocks set, 16/16 bots connected throughout, no ownership
+  violation, no crash, clean stop.
+
+### What has not been tested
+
+- Real players on any modpack, and worlds with real history.
+- Upgrading a world from 1.21.1. Do not do this with an alpha.
+
 ## mc26.1.2-v2.0.0-alpha.5 — Minecraft 26.1.2
 
 **Still alpha. Not for important worlds.** Use it only on a world you can lose.
