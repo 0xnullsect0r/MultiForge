@@ -67,6 +67,8 @@ printf -- '-Xmx2G\n# operator JVM args\n' >user_jvm_args.txt
 echo "operator file" >mods/notes.txt
 echo "operator file" >world/marker.txt
 echo "eula=true" >eula.txt
+# The Pelican eggs start the server with @unix_args.txt from the root, a symlink.
+ln -s "$LIBS/$OLD/unix_args.txt" unix_args.txt
 TOML=$(sum config/multiforge-server.toml)
 JVM=$(sum user_jvm_args.txt)
 MOD=$(sum mods/notes.txt)
@@ -90,6 +92,9 @@ fi
 pass "exactly one version folder"
 [ -d ".multiforge-backup/versions/$OLD" ] && [ "$(cat .multiforge-backup/VERSION)" = "$OLD" ] || fail "rollback point for $OLD missing"
 pass "old version parked in .multiforge-backup"
+args_link() { [ -L unix_args.txt ] && [ -f unix_args.txt ] && [ "$(readlink unix_args.txt)" = "$LIBS/$1/unix_args.txt" ]; }
+args_link "$NEW" || fail "unix_args.txt points at $(readlink unix_args.txt), not $NEW"
+pass "the root unix_args.txt symlink follows the update"
 [ "$(sum server.jar)" = "$(sum "$ASSETS/server.jar")" ] || fail "server.jar is not the release's"
 [ "$(sum multiforge-scanner.jar)" = "$(sum "$ASSETS/multiforge-scanner.jar")" ] || fail "multiforge-scanner.jar is not the release's"
 pass "server.jar and multiforge-scanner.jar installed"
@@ -148,9 +153,11 @@ update --rollback || fail "rollback exited non-zero"
 [ "$(launched)" = "$OLD" ] && [ "$(count_versions)" = 1 ] && [ -d "$LIBS/$OLD" ] || fail "rollback did not restore $OLD"
 [ "$(cat .multiforge-backup/VERSION)" = "$NEW" ] || fail "rollback did not keep $NEW as the way forward"
 [ "$(sum config/multiforge-server.toml)" = "$TOML" ] || fail "config changed on rollback"
+args_link "$OLD" || fail "unix_args.txt points at $(readlink unix_args.txt) after rollback, not $OLD"
 pass "rolled back to $OLD"
 update --rollback || fail "roll-forward exited non-zero"
 [ "$(launched)" = "$NEW" ] && [ "$(count_versions)" = 1 ] || fail "roll-forward did not restore $NEW"
+args_link "$NEW" || fail "unix_args.txt points at $(readlink unix_args.txt) after roll-forward, not $NEW"
 pass "rolled forward to $NEW"
 
 echo "all updater checks passed"
