@@ -19,7 +19,8 @@ MultiForge keeps Vanilla's and NeoForge's methods intact, so mixins into them ap
 | Pack | Status | Detail |
 |---|---|---|
 | **Mod sample** (17 jars, below) | ✅ Boots, ticks at 20 TPS | Same result as stock NeoForge 21.1.251 on the same jars. |
-| **All the Mods 10** | ⏳ Not re-run since the rebase | The v1.5.0 boot failed only on dependency ranges (117 refused). All 192 declared ranges are satisfied by 21.1.251. A full boot needs the pack's server files, which this project's CI cannot download (CurseForge blocks automated access); run it with `./gradlew :multiforge-bench:atm10 -PmodpackDir=<unpacked server files>` (or `-PmodpackUrl=<zip> -PmodpackSha256=<hex>`). |
+| **All the Mods 10** (8.7, 468 mods) | ✅ Supported, runs a live server | Boots like stock 21.1.268 (same pack ERROR lines, 0 refused mods). Hour-long soaks with 16 protocol-bot players in 17 regions: 0 ownership violations, clean stop (v1.14.x). CI cannot download the pack (CurseForge blocks automated access); run it with `./gradlew :multiforge-bench:atm10 -PmodpackDir=<unpacked server files>` (or `-PmodpackUrl=<zip> -PmodpackSha256=<hex>`). |
+| **Conquest Reforged** (official pack 1.7.0) | ✅ Supported from v1.14.3 | Conquest Reforged 1.7.0, Conquest's Medieval Arms 2.1.0, Radium 0.13.1, Sinytra Connector 2.0.0-beta.14, Forgified Fabric API 0.116.7, AzureLib 3.1.11, MidnightLib 1.9.3. v1.14.2 crashed on the first entity load (Radium's `entity_movement_tracking` mixin; [§4](#4-known-errors-and-what-they-mean)); v1.14.3 boots and ticks entities with every Radium mixin on. `mixin.block.moving_block_shapes=false` in `config/lithium.properties` is still needed, as on stock NeoForge: Radium's piston mixins crash with Conquest's leaves on the first piston move. Distant Horizons 3.4.0 server pregen: radius 160 at ~345 chunks/s vs ~430 on stock, no expired sections. |
 | **Create-based packs** | ✅ Create loads | `create` 6.0.10 (needs 21.1.219) is in the sample below. |
 | **Vanilla + NeoForge, no mods** | ✅ Boots | Installer-built server reaches `Done` and ticks at 20 TPS. |
 
@@ -134,6 +135,20 @@ When regions are active, some per-chunk work that Vanilla runs inside one big le
 | `ServerLevel.runBlockEvents` | per region, right after its scheduled ticks |
 
 A mixin that targets the *per-item* method (`tickNonPassenger`, `Entity.tick`, a block entity's `tick`, `Block.tick`) fires as on stock. One that targets an instruction in the *loop itself* applies cleanly but only sees the work still done on the server thread. If a mod depends on that, run with `mode = "off"` to confirm, and report it with the mixin name.
+
+### "Critical injection failure: LVT ... has incompatible changes"
+
+A mixin that captures a Vanilla method's locals (`LocalCapture`, `@Local` by
+ordinal) finds them by slot. Up to v1.14.2 a few MultiForge patches declared
+their own locals ahead of Vanilla's, so such a mixin found the wrong type and
+Mixin stopped the server; Radium's `util.entity_movement_tracking` on
+`PersistentEntitySectionManager$Callback.onMove` did this on the first entity
+load. From v1.14.3 every Vanilla local keeps its slot and
+`:neoforge:checkMixinTargets` fails the build if a patch moves one. Update; a
+`mixin.util.entity_movement_tracking=false` workaround in
+`config/lithium.properties` can then go. If you still see this error on
+v1.14.3 or later, check the same mods on stock NeoForge (§2.2) and report it
+with the mixin name.
 
 ### A mixin that `@Shadow`s or `@Accessor`s a Vanilla field fails to apply
 
