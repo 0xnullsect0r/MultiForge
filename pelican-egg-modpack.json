@@ -27,7 +27,7 @@
     },
     "file_denylist": [],
     "startup_commands": {
-        "Default": "java -XX:MaxRAMPercentage=80 -XX:InitialRAMPercentage=25 @user_jvm_args.txt -Dterminal.jline=false -Dterminal.ansi=true @unix_args.txt nogui"
+        "Default": "java -XX:MaxRAMPercentage=80 -XX:InitialRAMPercentage=25 $([[ {{SERVER_MEMORY}} -gt 0 ]] || printf %s \"-Xmx12G\") @user_jvm_args.txt -Dterminal.jline=false -Dterminal.ansi=true @unix_args.txt nogui"
     },
     "config": {
         "files": {
