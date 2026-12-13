@@ -1,6 +1,6 @@
 --- a/net/minecraft/commands/Commands.java
 +++ b/net/minecraft/commands/Commands.java
-@@ -260,11 +260,27 @@ public class Commands {
+@@ -260,11 +260,26 @@ public class Commands {
      }
  
      public void performPrefixedCommand(CommandSourceStack p_230958_, String p_230959_) {
@@ -18,17 +18,16 @@
      }
  
      public void performCommand(ParseResults<CommandSourceStack> p_242844_, String p_242841_) {
-+        // MultiForge (multiforge-patches/08-globals/): see performPrefixedCommand.
-+        final ParseResults<CommandSourceStack> mf$parse = p_242844_;
-+        final String mf$command = p_242841_;
++        // MultiForge (multiforge-patches/08-globals/): see performPrefixedCommand. No locals
++        // of its own here, so Vanilla's keep their slots for mixins.
 +        if (net.multiforge.neoforge.OwnershipGuard.deferToServerThread(
-+                "Commands.performCommand", Commands.MfLambdas.performCommand(this, mf$parse, mf$command))) {
++                "Commands.performCommand", Commands.MfLambdas.performCommand(this, p_242844_, p_242841_))) {
 +            return;
 +        }
          CommandSourceStack commandsourcestack = p_242844_.getContext().getSource();
          net.neoforged.neoforge.event.CommandEvent event = new net.neoforged.neoforge.event.CommandEvent(p_242844_);
          if (net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(event).isCanceled()) {
-@@ -530,4 +546,22 @@ public class Commands {
+@@ -530,4 +545,22 @@ public class Commands {
      public interface ParseFunction {
          void parse(StringReader p_82161_) throws CommandSyntaxException;
      }

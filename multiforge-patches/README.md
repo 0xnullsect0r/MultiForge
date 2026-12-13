@@ -80,12 +80,22 @@ source order across the whole class. So in a patched class:
   method; a moved body takes its lambdas with it, under a new name.
 - **Don't change what a Vanilla lambda captures**; that changes its
   descriptor.
+- **Keep Vanilla's locals in their slots.** Mixins that capture locals
+  (`LocalCapture`, `@Local` by ordinal) find them by slot, and javac numbers
+  slots in declaration order. A new local declared before a Vanilla one, or a
+  `synchronized`/`try` block opened before one (they take hidden slots),
+  shifts it. Scope new locals in a `{ }` block that closes before the next
+  Vanilla local, declare a Vanilla local before the `synchronized` and assign
+  it inside, reuse a Vanilla local to hold an intermediate value, or keep the
+  value in a field.
 
 `./gradlew :neoforge:checkMixinTargets` (in `upstream/neoforge-1.21.1`, run by
 CI) compiles the pristine copy of every patched file and fails if any method it
 declares, lambdas included, is missing from MultiForge's class or has a
-different descriptor. Lithium and Ad Astra (ATM10) both failed to load before
-this rule existed.
+different descriptor, or if any Vanilla local (by name and type, parameters
+aside) is in a different slot. Lithium and Ad Astra (ATM10) both failed to load
+before the member rule existed; Radium's `entity_movement_tracking` crashed
+Conquest Reforged servers before the slot rule (v1.14.3).
 
 ## Upstream drift
 

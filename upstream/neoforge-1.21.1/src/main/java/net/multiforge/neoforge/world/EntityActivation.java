@@ -153,6 +153,17 @@ public final class EntityActivation {
     }
 
     /**
+     * The entities {@code LivingEntity.pushEntities} pushes this tick: the first {@link
+     * #maxEntityCollisions()} of {@code list}, or all of them when the cap is 0. A view rather
+     * than a counter in the loop, so the patched method declares no locals of its own and
+     * Vanilla's keep their slots for mixins that capture them.
+     */
+    public static <E> java.util.List<E> pushTargets(java.util.List<E> list) {
+        int max = maxEntityCollisions;
+        return max > 0 && list.size() > max ? list.subList(0, max) : list;
+    }
+
+    /**
      * Server thread, before {@code level}'s regions run: record where its
      * players are (spectators do not wake mobs).
      */
