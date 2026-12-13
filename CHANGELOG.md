@@ -24,6 +24,12 @@ curl -fsSL https://github.com/0xnullsect0r/MultiForge/releases/download/mc26.1.2
   locals in their slots now, and the build checks it (`checkMixinTargets`)
   (#193).
 
+- **The modpack egg caps the heap when the server has no memory limit.** Its
+  heap is 80% of the container's memory; with the panel's memory at 0 there
+  is no limit and the JVM sized the heap from the whole host (432 GB on our
+  Pelican node). The egg now adds `-Xmx12G` in that case; set a real limit
+  (#195).
+
 ### What has been tested
 
 - All required GameTests pass, with every region on a worker, in hybrid and
