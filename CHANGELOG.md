@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## v1.14.3 - Radium and Lithium load again
+
+- **Mods that capture Vanilla locals apply again.** MultiForge's patches
+  declared new locals ahead of Vanilla's in a few methods, so Vanilla's moved
+  to other slots and a mixin capturing them by position failed with
+  "Critical injection failure: LVT ... has incompatible changes". Radium's
+  `entity_movement_tracking` mixin on `PersistentEntitySectionManager$Callback.onMove`
+  crashed Conquest Reforged servers on the first entity load. Every patched
+  method now keeps Vanilla's locals in their slots (entity storage, block and
+  fluid ticks, chunk ticks, chunk loads, block-entity ticks, entity pushing,
+  forced chunks, scoreboards, commands), and `checkMixinTargets` fails the
+  build if a patch moves one again. Servers that set
+  `mixin.util.entity_movement_tracking=false` in `config/lithium.properties`
+  as a workaround can remove that line.
+
 ## v1.14.2 - Cheaper player movement; updater keeps Pelican servers starting
 
 - **Player movement costs the server thread less.** Every move packet updates

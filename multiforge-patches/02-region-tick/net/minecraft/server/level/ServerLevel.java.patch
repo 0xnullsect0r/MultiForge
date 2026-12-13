@@ -55,7 +55,7 @@
      private final StructureManager structureManager;
      private final StructureCheck structureCheck;
      private final boolean tickTime;
-@@ -361,12 +387,23 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -361,12 +387,26 @@ public class ServerLevel extends Level implements WorldGenLevel {
          }
  
          profilerfiller.popPush("tickPending");
@@ -65,7 +65,7 @@
 +        this.mfRegionRunsBlockTicks = !this.isDebug() && flag;
 +        this.mfRegionRunsBlockEvents = flag;
          if (!this.isDebug() && flag) {
--            long k = this.getGameTime();
+             long k = this.getGameTime();
              profilerfiller.push("blockTicks");
 -            this.blockTicks.tick(k, 65536, this::tickBlock);
 -            profilerfiller.popPush("fluidTicks");
@@ -78,12 +78,14 @@
 +            // no regionizer, or runner not registered — auto-reroute+warn default, CLAUDE.md
 +            // rule 5).
 +            if (!net.multiforge.neoforge.RegionizedTickCoordinator.regionsHandleBlockFluidTicks(this)) {
-+                this.mfTickBlockFluidTicksAll();
++                this.blockTicks.tick(k, 65536, this::tickBlock);
++                profilerfiller.popPush("fluidTicks");
++                this.fluidTicks.tick(k, 65536, this::tickFluid);
 +            }
              profilerfiller.pop();
          }
  
-@@ -389,7 +426,9 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -389,7 +429,9 @@ public class ServerLevel extends Level implements WorldGenLevel {
              this.resetEmptyTime();
          }
  
@@ -93,7 +95,7 @@
              profilerfiller.push("entities");
              if (this.dragonFight != null && flag) {
                  profilerfiller.push("dragonFight");
-@@ -397,33 +436,20 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -397,33 +439,20 @@ public class ServerLevel extends Level implements WorldGenLevel {
                  profilerfiller.pop();
              }
  
@@ -141,7 +143,7 @@
              profilerfiller.pop();
              this.tickBlockEntities();
          }
-@@ -433,6 +459,127 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -433,6 +462,127 @@ public class ServerLevel extends Level implements WorldGenLevel {
          profilerfiller.pop();
      }
  
@@ -269,7 +271,7 @@
      @Override
      public boolean shouldTickBlocksAt(long p_184059_) {
          return this.chunkSource.chunkMap.getDistanceManager().inBlockTickingRange(p_184059_);
-@@ -764,6 +911,9 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -764,6 +914,9 @@ public class ServerLevel extends Level implements WorldGenLevel {
      }
  
      public void tickNonPassenger(Entity p_8648_) {
@@ -279,7 +281,7 @@
          p_8648_.setOldPosAndRot();
          ProfilerFiller profilerfiller = this.getProfiler();
          p_8648_.tickCount++;
-@@ -1068,7 +1218,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1068,7 +1221,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
  
      @Override
      public void sendBlockUpdated(BlockPos p_8755_, BlockState p_8756_, BlockState p_8757_, int p_8758_) {
@@ -288,7 +290,7 @@
              String s = "recursive call to sendBlockUpdated";
              Util.logAndPauseIfInIde("recursive call to sendBlockUpdated", new IllegalStateException("recursive call to sendBlockUpdated"));
          }
-@@ -1081,6 +1231,13 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1081,6 +1234,13 @@ public class ServerLevel extends Level implements WorldGenLevel {
              List<PathNavigation> list = new ObjectArrayList<>();
  
              for (Mob mob : this.navigatingMobs) {
@@ -302,7 +304,7 @@
                  PathNavigation pathnavigation = mob.getNavigation();
                  if (pathnavigation.shouldRecomputePath(p_8755_)) {
                      list.add(pathnavigation);
-@@ -1088,13 +1245,13 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1088,13 +1248,13 @@ public class ServerLevel extends Level implements WorldGenLevel {
              }
  
              try {
@@ -318,7 +320,7 @@
              }
          }
      }
-@@ -1185,11 +1342,64 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1185,11 +1345,64 @@ public class ServerLevel extends Level implements WorldGenLevel {
  
      @Override
      public void blockEvent(BlockPos p_8746_, Block p_8747_, int p_8748_, int p_8749_) {
@@ -383,27 +385,13 @@
  
          while (!this.blockEvents.isEmpty()) {
              BlockEventData blockeventdata = this.blockEvents.removeFirst();
-@@ -1228,6 +1438,40 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1228,6 +1441,26 @@ public class ServerLevel extends Level implements WorldGenLevel {
          return this.fluidTicks;
      }
  
 +    /**
-+     * MultiForge (multiforge-patches/02-region-tick/): the original, unmodified
-+     * blockTicks/fluidTicks drain pair from {@link #tick(BooleanSupplier)}, extracted
-+     * verbatim so both the Vanilla-inline call site above and the {@code
-+     * RegionizedTickCoordinator.regionsHandleBlockFluidTicks} fallback path invoke exactly
-+     * the same computation — only the call site's guard moved
-+     * (docs/design/m13-b3-region-tick.md §5.1).
-+     */
-+    public void mfTickBlockFluidTicksAll() {
-+        long k = this.getGameTime();
-+        this.blockTicks.tick(k, 65536, this::tickBlock);
-+        this.fluidTicks.tick(k, 65536, this::tickFluid);
-+    }
-+
-+    /**
-+     * MultiForge (multiforge-patches/02-region-tick/): per-region variant of {@link
-+     * #mfTickBlockFluidTicksAll()} — runs the due scheduled block ticks, then fluid ticks,
++     * MultiForge (multiforge-patches/02-region-tick/): per-region variant of the
++     * block/fluid tick drain in {@link #tick(BooleanSupplier)} — runs the due scheduled block ticks, then fluid ticks,
 +     * of {@code chunks} with Vanilla's collect-then-run semantics (see {@link
 +     * net.minecraft.world.ticks.LevelTicks#mfTickRegion}), then the block events those
 +     * ticks queued (docs/design/m13-b3-region-tick.md §5.1). Called by {@code
@@ -424,7 +412,7 @@
      @Nonnull
      @Override
      public MinecraftServer getServer() {
-@@ -1569,6 +1813,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1569,6 +1802,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
      @VisibleForTesting
      public void clearBlockEvents(BoundingBox p_8723_) {
          this.blockEvents.removeIf(p_207568_ -> p_8723_.isInside(p_207568_.pos()));
@@ -432,7 +420,7 @@
      }
  
      @Override
-@@ -1752,7 +1997,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1752,7 +1986,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
              }
  
              if (p_143371_ instanceof Mob mob) {
@@ -441,7 +429,7 @@
                      String s = "onTrackingStart called during navigation iteration";
                      Util.logAndPauseIfInIde(
                          "onTrackingStart called during navigation iteration", new IllegalStateException("onTrackingStart called during navigation iteration")
-@@ -1766,6 +2011,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1766,6 +2000,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
                  for(net.neoforged.neoforge.entity.PartEntity<?> enderdragonpart : p_143371_.getParts()) {
                      ServerLevel.this.dragonParts.put(enderdragonpart.getId(), enderdragonpart);
                  }
@@ -449,7 +437,7 @@
              }
  
              p_143371_.updateDynamicGameEventListener(DynamicGameEventListener::add);
-@@ -1779,7 +2025,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1779,7 +2014,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
              }
  
              if (p_143375_ instanceof Mob mob) {
@@ -458,7 +446,7 @@
                      String s = "onTrackingStart called during navigation iteration";
                      Util.logAndPauseIfInIde(
                                "onTrackingStart called during navigation iteration", new IllegalStateException("onTrackingStart called during navigation iteration")
-@@ -1793,6 +2039,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1793,6 +2028,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
                  for(net.neoforged.neoforge.entity.PartEntity<?> enderdragonpart : p_143375_.getParts()) {
                      ServerLevel.this.dragonParts.remove(enderdragonpart.getId());
                  }
@@ -466,7 +454,7 @@
              }
  
              p_143375_.updateDynamicGameEventListener(DynamicGameEventListener::remove);
-@@ -1808,7 +2055,21 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1808,7 +2044,21 @@ public class ServerLevel extends Level implements WorldGenLevel {
  
      @Override
      public java.util.Collection<net.neoforged.neoforge.entity.PartEntity<?>> getPartEntities() {

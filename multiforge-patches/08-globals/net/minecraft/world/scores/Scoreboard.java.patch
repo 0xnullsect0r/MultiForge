@@ -53,7 +53,7 @@
          final boolean flag = p_313939_ || !p_83473_.getCriteria().isReadOnly();
          PlayerScores playerscores = this.getOrCreatePlayerInfo(p_313717_.getScoreboardName());
          final MutableBoolean mutableboolean = new MutableBoolean();
-@@ -84,30 +91,34 @@ public class Scoreboard {
+@@ -84,30 +91,37 @@ public class Scoreboard {
          return new ScoreAccess() {
              @Override
              public int get() {
@@ -74,13 +74,16 @@
 -                        if (component != null && !component.equals(score.display())) {
 -                            score.display(component);
 -                            flag1 = true;
++                // MultiForge: Vanilla's locals are declared before the lock's hidden local, in their slots.
++                boolean flag1;
++                Component component;
 +                synchronized (Scoreboard.this) {
 +                    if (!flag) {
 +                        throw new IllegalStateException("Cannot modify read-only score");
 +                    } else {
-+                        boolean flag1 = mutableboolean.isTrue();
++                        flag1 = mutableboolean.isTrue();
 +                        if (p_83473_.displayAutoUpdate()) {
-+                            Component component = p_313717_.getDisplayName();
++                            component = p_313717_.getDisplayName();
 +                            if (component != null && !component.equals(score.display())) {
 +                                score.display(component);
 +                                flag1 = true;
@@ -105,7 +108,7 @@
                      }
                  }
              }
-@@ -115,26 +126,34 @@ public class Scoreboard {
+@@ -115,26 +129,34 @@ public class Scoreboard {
              @Nullable
              @Override
              public Component display() {
@@ -147,7 +150,7 @@
              }
  
              @Override
-@@ -148,12 +167,14 @@ public class Scoreboard {
+@@ -148,12 +170,14 @@ public class Scoreboard {
              }
  
              private void setLocked(boolean p_313822_) {
@@ -167,7 +170,7 @@
              }
  
              private void sendScoreToPlayers() {
-@@ -164,12 +185,12 @@ public class Scoreboard {
+@@ -164,12 +188,12 @@ public class Scoreboard {
      }
  
      @Nullable
@@ -182,7 +185,7 @@
          List<PlayerScoreEntry> list = new ArrayList<>();
          this.playerScores.forEach((p_313669_, p_313670_) -> {
              Score score = p_313670_.get(p_313802_);
-@@ -180,26 +201,26 @@ public class Scoreboard {
+@@ -180,26 +204,26 @@ public class Scoreboard {
          return list;
      }
  
@@ -216,7 +219,7 @@
          PlayerScores playerscores = this.playerScores.get(p_313783_.getScoreboardName());
          if (playerscores != null) {
              boolean flag = playerscores.remove(p_313928_);
-@@ -214,12 +235,12 @@ public class Scoreboard {
+@@ -214,12 +238,12 @@ public class Scoreboard {
          }
      }
  
@@ -231,7 +234,7 @@
          this.objectivesByName.remove(p_83503_.getName());
  
          for (DisplaySlot displayslot : DisplaySlot.values()) {
-@@ -240,21 +261,21 @@ public class Scoreboard {
+@@ -240,21 +264,21 @@ public class Scoreboard {
          this.onObjectiveRemoved(p_83503_);
      }
  
@@ -257,7 +260,7 @@
          PlayerTeam playerteam = this.getPlayerTeam(p_83493_);
          if (playerteam != null) {
              LOGGER.warn("Requested creation of existing team '{}'", p_83493_);
-@@ -267,26 +288,28 @@ public class Scoreboard {
+@@ -267,26 +291,28 @@ public class Scoreboard {
          }
      }
  
@@ -289,7 +292,7 @@
          PlayerTeam playerteam = this.getPlayersTeam(p_83496_);
          if (playerteam != null) {
              this.removePlayerFromTeam(p_83496_, playerteam);
-@@ -296,66 +319,67 @@ public class Scoreboard {
+@@ -296,66 +322,67 @@ public class Scoreboard {
          }
      }
  
@@ -375,7 +378,7 @@
          ListTag listtag = new ListTag();
          this.playerScores.forEach((p_330203_, p_330204_) -> p_330204_.listRawScores().forEach((p_330199_, p_330200_) -> {
                  CompoundTag compoundtag = p_330200_.write(p_331535_);
-@@ -366,7 +390,7 @@ public class Scoreboard {
+@@ -366,7 +393,7 @@ public class Scoreboard {
          return listtag;
      }
  

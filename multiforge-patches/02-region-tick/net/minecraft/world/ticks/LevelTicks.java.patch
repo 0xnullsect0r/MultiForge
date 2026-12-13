@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/ticks/LevelTicks.java
 +++ b/net/minecraft/world/ticks/LevelTicks.java
-@@ -52,10 +52,13 @@ public class LevelTicks<T> implements LevelTickAccess<T> {
+@@ -52,10 +52,14 @@ public class LevelTicks<T> implements LevelTickAccess<T> {
  
      public void addContainer(ChunkPos p_193232_, LevelChunkTicks<T> p_193233_) {
          long i = p_193232_.toLong();
@@ -8,9 +8,10 @@
 -        ScheduledTick<T> scheduledtick = p_193233_.peek();
 -        if (scheduledtick != null) {
 -            this.nextTickForContainer.put(i, scheduledtick.triggerTick());
++        ScheduledTick<T> scheduledtick; // MultiForge: declared before the lock's hidden local, in Vanilla's slot
 +        synchronized (this.mfLock) {
 +            this.allContainers.put(i, p_193233_);
-+            ScheduledTick<T> scheduledtick = p_193233_.peek();
++            scheduledtick = p_193233_.peek();
 +            if (scheduledtick != null) {
 +                this.nextTickForContainer.put(i, scheduledtick.triggerTick());
 +                this.mfNoteDue(i, scheduledtick.triggerTick());
@@ -18,7 +19,7 @@
          }
  
          p_193233_.setOnTickAdded(this.chunkScheduleUpdater);
-@@ -63,17 +66,234 @@ public class LevelTicks<T> implements LevelTickAccess<T> {
+@@ -63,17 +67,234 @@ public class LevelTicks<T> implements LevelTickAccess<T> {
  
      public void removeContainer(ChunkPos p_193230_) {
          long i = p_193230_.toLong();
@@ -256,7 +257,7 @@
          if (levelchunkticks == null) {
              Util.pauseInIde(new IllegalStateException("Trying to schedule tick in not loaded position " + p_193252_.pos()));
          } else {
-@@ -84,7 +304,9 @@ public class LevelTicks<T> implements LevelTickAccess<T> {
+@@ -84,7 +305,9 @@ public class LevelTicks<T> implements LevelTickAccess<T> {
      public void tick(long p_193226_, int p_193227_, BiConsumer<BlockPos, T> p_193228_) {
          ProfilerFiller profilerfiller = this.profiler.get();
          profilerfiller.push("collect");
@@ -267,7 +268,7 @@
          profilerfiller.popPush("run");
          profilerfiller.incrementCounter("ticksToRun", this.toRunThisTick.size());
          this.runCollectedTicks(p_193228_);
-@@ -150,7 +372,10 @@ public class LevelTicks<T> implements LevelTickAccess<T> {
+@@ -150,7 +373,10 @@ public class LevelTicks<T> implements LevelTickAccess<T> {
      }
  
      private void updateContainerScheduling(ScheduledTick<T> p_193280_) {
@@ -279,7 +280,7 @@
      }
  
      private void drainFromCurrentContainer(Queue<LevelChunkTicks<T>> p_193268_, LevelChunkTicks<T> p_193269_, long p_193270_, int p_193271_) {
-@@ -201,12 +426,16 @@ public class LevelTicks<T> implements LevelTickAccess<T> {
+@@ -201,12 +427,16 @@ public class LevelTicks<T> implements LevelTickAccess<T> {
  
      @Override
      public boolean hasScheduledTick(BlockPos p_193254_, T p_193255_) {
@@ -297,7 +298,7 @@
          this.calculateTickSetIfNeeded();
          return this.toRunThisTickSet.contains(ScheduledTick.probe(p_193283_, p_193282_));
      }
-@@ -226,7 +455,7 @@ public class LevelTicks<T> implements LevelTickAccess<T> {
+@@ -226,7 +456,7 @@ public class LevelTicks<T> implements LevelTickAccess<T> {
          for (int i1 = i; i1 <= k; i1++) {
              for (int j1 = j; j1 <= l; j1++) {
                  long k1 = ChunkPos.asLong(i1, j1);
@@ -306,7 +307,7 @@
                  if (levelchunkticks != null) {
                      p_193238_.accept(k1, levelchunkticks);
                  }
-@@ -244,7 +473,9 @@ public class LevelTicks<T> implements LevelTickAccess<T> {
+@@ -244,7 +474,9 @@ public class LevelTicks<T> implements LevelTickAccess<T> {
                  if (scheduledtick1 != null) {
                      this.updateContainerScheduling(scheduledtick1);
                  } else {
@@ -317,7 +318,7 @@
                  }
              }
          });
-@@ -280,7 +511,9 @@ public class LevelTicks<T> implements LevelTickAccess<T> {
+@@ -280,7 +512,9 @@ public class LevelTicks<T> implements LevelTickAccess<T> {
  
      @Override
      public int count() {
