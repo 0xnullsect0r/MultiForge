@@ -97,21 +97,19 @@
          var oldStack = this.equipment.set(slot, itemStack);
          if (!insideTransaction) this.onEquipItem(slot, oldStack, itemStack);
      }
-@@ -3270,7 +3285,13 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+@@ -3270,7 +3285,10 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
                  }
              }
  
+-            for (Entity entityx : pushableEntities) {
 +            // MultiForge (multiforge-patches/02-region-tick/): push at most
 +            // maxEntityCollisions entities per tick (0 = all, Vanilla). The cramming
 +            // check above still counts every overlapping entity.
-+            int mf$maxPushes = net.multiforge.neoforge.world.EntityActivation.maxEntityCollisions();
-+            int mf$pushes = 0;
-             for (Entity entityx : pushableEntities) {
-+                if (mf$maxPushes > 0 && mf$pushes++ >= mf$maxPushes) break;
++            for (Entity entityx : net.multiforge.neoforge.world.EntityActivation.pushTargets(pushableEntities)) {
                  this.doPush(entityx);
              }
          }
-@@ -3426,6 +3447,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+@@ -3426,6 +3444,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
      }
  
      public final void setAbsorptionAmount(float absorptionAmount) {

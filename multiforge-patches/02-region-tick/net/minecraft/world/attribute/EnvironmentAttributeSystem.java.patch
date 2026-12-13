@@ -12,15 +12,19 @@
          private int cacheTickId;
  
          private ValueSampler(
-@@ -222,8 +225,9 @@ public class EnvironmentAttributeSystem implements EnvironmentAttributeReader {
+@@ -222,10 +225,12 @@ public class EnvironmentAttributeSystem implements EnvironmentAttributeReader {
          }
  
          public Value getDimensionValue() {
 -            if (this.cachedTickValue != null) {
 -                return this.cachedTickValue;
-+            Value mf$cached = this.cachedTickValue;
-+            if (mf$cached != null) {
-+                return mf$cached;
++            // MultiForge: one read of the cache, held in Vanilla's own local so it keeps its slot.
++            Value result = this.cachedTickValue;
++            if (result != null) {
++                return result;
              } else {
-                 Value result = this.computeValueNotPositional();
+-                Value result = this.computeValueNotPositional();
++                result = this.computeValueNotPositional();
                  this.cachedTickValue = result;
+                 return result;
+             }

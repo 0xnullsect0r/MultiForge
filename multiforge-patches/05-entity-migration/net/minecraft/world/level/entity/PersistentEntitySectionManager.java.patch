@@ -43,18 +43,20 @@
              LOGGER.warn("UUID of added entity already exists: {}", entity);
              return false;
          } else {
-@@ -86,14 +104,19 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
+@@ -86,14 +104,21 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
              return false;
          } else {
              long sectionKey = SectionPos.asLong(entity.blockPosition());
 -            EntitySection<T> entitySection = this.sectionStorage.getOrCreateSection(sectionKey);
 -            entitySection.add(entity);
++            // MultiForge: no new locals here, so Vanilla's keep their slots for mixins;
++            // status holds the section status read under mfLock until it is resolved.
 +            EntitySection<T> entitySection;
-+            Visibility mf$status;
++            Visibility status;
 +            synchronized (this.mfLock) {
 +                entitySection = this.sectionStorage.getOrCreateSection(sectionKey);
 +                entitySection.add(entity);
-+                mf$status = entitySection.getStatus();
++                status = entitySection.getStatus();
 +            }
              entity.setLevelCallback(new PersistentEntitySectionManager.Callback(entity, sectionKey, entitySection));
              if (!loaded) {
@@ -62,11 +64,11 @@
              }
  
 -            Visibility status = getEffectiveStatus(entity, entitySection.getStatus());
-+            Visibility status = getEffectiveStatus(entity, mf$status);
++            status = getEffectiveStatus(entity, status);
              if (status.isAccessible()) {
                  this.startTracking(entity);
              }
-@@ -111,7 +134,9 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
+@@ -111,7 +136,9 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
      }
  
      public boolean isTicking(ChunkPos pos) {
@@ -77,7 +79,7 @@
      }
  
      public void addLegacyChunkEntities(Stream<T> entities) {
-@@ -137,22 +162,42 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
+@@ -137,22 +164,42 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
      }
  
      private void startTracking(T entity) {
@@ -122,7 +124,7 @@
          if (chunkStatus == Visibility.HIDDEN) {
              this.chunkVisibility.remove(chunkPosKey);
              this.chunksToUnload.add(chunkPosKey);
-@@ -169,19 +214,24 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
+@@ -169,19 +216,24 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
              boolean wasTicking = previousStatus.isTicking();
              boolean isTicking = chunkStatus.isTicking();
              if (wasTicking && !isTicking) {
@@ -151,7 +153,7 @@
      }
  
      private void ensureChunkQueuedForLoad(long chunkPos) {
-@@ -257,8 +307,12 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
+@@ -257,8 +309,12 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
      }
  
      public void tick() {
@@ -166,7 +168,7 @@
      }
  
      private LongSet getAllChunksToSave() {
-@@ -274,6 +328,7 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
+@@ -274,6 +330,7 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
      }
  
      public void autoSave() {
@@ -174,7 +176,7 @@
          this.getAllChunksToSave().forEach(chunkKey -> {
              boolean shouldUnload = this.chunkVisibility.get(chunkKey) == Visibility.HIDDEN;
              if (shouldUnload) {
-@@ -282,9 +337,11 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
+@@ -282,10 +339,13 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
                  this.storeChunkSections(chunkKey, e -> {});
              }
          });
@@ -182,11 +184,14 @@
      }
  
      public void saveAll() {
+-        LongSet chunksToSave = this.getAllChunksToSave();
++        LongSet chunksToSave; // MultiForge: declared before the lock's hidden local, in Vanilla's slot
 +        synchronized (this.mfLock) {
-         LongSet chunksToSave = this.getAllChunksToSave();
++        chunksToSave = this.getAllChunksToSave();
  
          while (!chunksToSave.isEmpty()) {
-@@ -297,6 +354,7 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
+             this.permanentStorage.flush(false);
+@@ -297,6 +357,7 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
          }
  
          this.permanentStorage.flush(true);
@@ -194,7 +199,7 @@
      }
  
      @Override
-@@ -306,26 +364,60 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
+@@ -306,27 +367,62 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
      }
  
      public boolean isLoaded(UUID uuid) {
@@ -251,11 +256,14 @@
      }
  
      public void dumpSections(Writer output) throws IOException {
+-        CsvOutput csvOutput = CsvOutput.builder()
++        CsvOutput csvOutput; // MultiForge: declared before the lock's hidden local, in Vanilla's slot
 +        synchronized (this.mfLock) {
-         CsvOutput csvOutput = CsvOutput.builder()
++        csvOutput = CsvOutput.builder()
              .addColumn("x")
              .addColumn("y")
-@@ -362,10 +454,12 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
+             .addColumn("z")
+@@ -362,10 +458,12 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
                          );
                  }
              );
@@ -268,7 +276,7 @@
          return this.knownUuids.size()
              + ","
              + this.visibleEntityStorage.count()
-@@ -379,11 +473,90 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
+@@ -379,11 +477,90 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
              + this.loadingInbox.size()
              + ","
              + this.chunksToUnload.size();
@@ -359,27 +367,42 @@
      }
  
      private class Callback implements EntityInLevelCallback {
-@@ -406,19 +579,27 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
+@@ -391,6 +568,9 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
+         private final Entity realEntity;
+         private long currentSectionKey;
+         private EntitySection<T> currentSection;
++        // MultiForge: the new section's status, read under mfLock in onMove; a field, not a
++        // local, so onMove's Vanilla locals keep their slots for mixins.
++        private Visibility mf$movedStatus;
+ 
+         private Callback(T entity, long currentSectionKey, EntitySection<T> currentSection) {
+             Objects.requireNonNull(PersistentEntitySectionManager.this);
+@@ -406,19 +586,30 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
              BlockPos pos = this.entity.blockPosition();
              long newSectionPos = SectionPos.asLong(pos);
              if (newSectionPos != this.currentSectionKey) {
 -                Visibility previousStatus = this.currentSection.getStatus();
 -                if (!this.currentSection.remove(this.entity)) {
+-                    PersistentEntitySectionManager.LOGGER
+-                        .warn("Entity {} wasn't found in section {} (moving to {})", this.entity, SectionPos.of(this.currentSectionKey), newSectionPos);
++                // MultiForge: Vanilla's locals keep their slots (previousStatus, newSection,
++                // then NeoForge's oldSectionKey): mixins such as Lithium's capture them by slot.
 +                Visibility previousStatus;
-+                boolean mf$found;
 +                EntitySection<T> newSection;
-+                Visibility mf$newStatus;
-+                synchronized (PersistentEntitySectionManager.this.mfLock) {
-+                    previousStatus = this.currentSection.getStatus();
-+                    mf$found = this.currentSection.remove(this.entity);
-+                    PersistentEntitySectionManager.this.removeSectionIfEmpty(this.currentSectionKey, this.currentSection);
-+                    newSection = PersistentEntitySectionManager.this.sectionStorage.getOrCreateSection(newSectionPos);
-+                    newSection.add(this.entity);
-+                    mf$newStatus = newSection.getStatus();
-+                }
-+                if (!mf$found) {
-                     PersistentEntitySectionManager.LOGGER
-                         .warn("Entity {} wasn't found in section {} (moving to {})", this.entity, SectionPos.of(this.currentSectionKey), newSectionPos);
++                {
++                    boolean mf$found;
++                    synchronized (PersistentEntitySectionManager.this.mfLock) {
++                        previousStatus = this.currentSection.getStatus();
++                        mf$found = this.currentSection.remove(this.entity);
++                        PersistentEntitySectionManager.this.removeSectionIfEmpty(this.currentSectionKey, this.currentSection);
++                        newSection = PersistentEntitySectionManager.this.sectionStorage.getOrCreateSection(newSectionPos);
++                        newSection.add(this.entity);
++                        this.mf$movedStatus = newSection.getStatus();
++                    }
++                    if (!mf$found) {
++                        PersistentEntitySectionManager.LOGGER
++                            .warn("Entity {} wasn't found in section {} (moving to {})", this.entity, SectionPos.of(this.currentSectionKey), newSectionPos);
++                    }
                  }
  
 -                PersistentEntitySectionManager.this.removeSectionIfEmpty(this.currentSectionKey, this.currentSection);
@@ -389,32 +412,38 @@
                  this.currentSection = newSection;
                  this.currentSectionKey = newSectionPos;
 -                this.updateStatus(previousStatus, newSection.getStatus());
-+                this.updateStatus(previousStatus, mf$newStatus);
++                this.updateStatus(previousStatus, this.mf$movedStatus);
                  if (this.realEntity != null) net.neoforged.neoforge.common.CommonHooks.onEntityEnterSection(this.realEntity, oldSectionKey, newSectionPos);
              }
          }
-@@ -455,12 +636,18 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
+@@ -455,12 +646,22 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
  
          @Override
          public void onRemove(Entity.RemovalReason reason) {
 -            if (!this.currentSection.remove(this.entity)) {
-+            boolean mf$found;
-+            Visibility mf$status;
-+            synchronized (PersistentEntitySectionManager.this.mfLock) {
-+                mf$found = this.currentSection.remove(this.entity);
-+                mf$status = this.currentSection.getStatus();
-+            }
-+            if (!mf$found) {
-                 PersistentEntitySectionManager.LOGGER
-                     .warn("Entity {} wasn't found in section {} (destroying due to {})", this.entity, SectionPos.of(this.currentSectionKey), reason);
+-                PersistentEntitySectionManager.LOGGER
+-                    .warn("Entity {} wasn't found in section {} (destroying due to {})", this.entity, SectionPos.of(this.currentSectionKey), reason);
++            // MultiForge: status holds the section status read under mfLock until it is
++            // resolved, and the extra local is scoped, so Vanilla's locals keep their slots.
++            Visibility status;
++            {
++                boolean mf$found;
++                synchronized (PersistentEntitySectionManager.this.mfLock) {
++                    mf$found = this.currentSection.remove(this.entity);
++                    status = this.currentSection.getStatus();
++                }
++                if (!mf$found) {
++                    PersistentEntitySectionManager.LOGGER
++                        .warn("Entity {} wasn't found in section {} (destroying due to {})", this.entity, SectionPos.of(this.currentSectionKey), reason);
++                }
              }
  
 -            Visibility status = PersistentEntitySectionManager.getEffectiveStatus(this.entity, this.currentSection.getStatus());
-+            Visibility status = PersistentEntitySectionManager.getEffectiveStatus(this.entity, mf$status);
++            status = PersistentEntitySectionManager.getEffectiveStatus(this.entity, status);
              if (status.isTicking()) {
                  PersistentEntitySectionManager.this.stopTicking(this.entity);
              }
-@@ -473,9 +660,13 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
+@@ -473,9 +674,13 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
                  PersistentEntitySectionManager.this.callbacks.onDestroyed(this.entity);
              }
  
@@ -430,7 +459,7 @@
          }
      }
  
-@@ -484,4 +675,26 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
+@@ -484,4 +689,26 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
          PENDING,
          LOADED;
      }

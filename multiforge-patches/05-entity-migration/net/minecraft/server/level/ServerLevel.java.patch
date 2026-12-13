@@ -74,7 +74,7 @@
          this.handlingTick = true;
          TickRateManager tickRateManager = this.tickRateManager();
          boolean runs = tickRateManager.runsNormally();
-@@ -446,8 +473,11 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -451,8 +478,11 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
                  profiler.pop();
              }
  
@@ -88,7 +88,7 @@
                      entity -> {
                          if (!entity.isRemoved()) {
                              if (!tickRateManager.isEntityFrozen(entity)) {
-@@ -473,8 +503,12 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -478,8 +508,12 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
                                  }
                              }
                          }
@@ -103,7 +103,7 @@
              profiler.popPush("blockEntities");
              this.tickBlockEntities();
              profiler.pop();
-@@ -496,6 +530,162 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -501,6 +535,162 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
          this.environmentAttributes().invalidateTickCache();
      }
  
@@ -266,7 +266,7 @@
      /** MultiForge (multiforge-patches/02-region-tick/): region worker: due block and fluid ticks of its chunks. */
      public void mfTickRegionScheduledTicks(long regionId, java.util.function.Supplier<java.util.List<ChunkPos>> chunks) {
          if (!this.mfRegionRunsBlockTicks) return;
-@@ -909,6 +1099,9 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -923,6 +1113,9 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
      }
  
      public void tickNonPassenger(Entity entity) {
@@ -276,7 +276,7 @@
          entity.setOldPosAndRot();
          ProfilerFiller profiler = Profiler.get();
          entity.tickCount++;
-@@ -1089,6 +1282,11 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1103,6 +1296,11 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
      }
  
      private boolean addEntity(Entity entity) {
@@ -288,7 +288,7 @@
          if (entity.isRemoved()) {
              LOGGER.warn("Tried to add entity {} but it was marked as removed already", entity.typeHolder().getRegisteredName());
              return false;
-@@ -1244,7 +1442,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1258,7 +1456,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
          if (Shapes.joinIsNotEmpty(oldShape, newShape, BooleanOp.NOT_SAME)) {
              List<PathNavigation> navigationsToUpdate = new ObjectArrayList<>();
  
@@ -297,26 +297,26 @@
                  // MultiForge: a region worker only re-paths its own mobs; a block change
                  // here cannot lie on another region's path (an unloaded section apart).
                  if (net.multiforge.runtime.ownership.OwnershipEnforcer.isCrossRegionFromWorker(
-@@ -1257,14 +1455,18 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1271,14 +1469,18 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
                  }
              }
  
-+            // MultiForge: Vanilla's field stays for mixins, and mirrors the server thread's pass.
-+            boolean mf$onLevelThread = Thread.currentThread() == this.getServer().getRunningThread();
++            // MultiForge: Vanilla's field stays for mixins, and mirrors the server thread's pass;
++            // no local for the thread test, so Vanilla's locals keep their slots.
              try {
                  this.mfUpdatingNavigations.set(Boolean.TRUE);
-+                if (mf$onLevelThread) this.isUpdatingNavigations = true;
++                if (Thread.currentThread() == this.getServer().getRunningThread()) this.isUpdatingNavigations = true;
  
                  for (PathNavigation navigation : navigationsToUpdate) {
                      navigation.recomputePath();
                  }
              } finally {
                  this.mfUpdatingNavigations.remove();
-+                if (mf$onLevelThread) this.isUpdatingNavigations = false;
++                if (Thread.currentThread() == this.getServer().getRunningThread()) this.isUpdatingNavigations = false;
              }
          }
      }
-@@ -1538,7 +1740,8 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1552,7 +1754,8 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
  
      @Override
      public Collection<net.neoforged.neoforge.entity.PartEntity<?>> dragonParts() {
@@ -326,7 +326,7 @@
      }
  
      public @Nullable BlockPos findNearestMapStructure(TagKey<Structure> structureTag, BlockPos origin, int maxSearchRadius, boolean createReference) {
-@@ -2070,12 +2273,15 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -2087,12 +2290,15 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
                  }
  
                  ServerLevel.this.navigatingMobs.add(mob);
@@ -342,7 +342,7 @@
              }
  
              entity.updateDynamicGameEventListener(DynamicGameEventListener::add);
-@@ -2104,6 +2310,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -2121,6 +2327,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
                  for(net.neoforged.neoforge.entity.PartEntity<?> subEntity : entity.getParts()) {
                      ServerLevel.this.dragonParts.remove(subEntity.getId());
                  }
@@ -350,7 +350,7 @@
              }
  
              entity.updateDynamicGameEventListener(DynamicGameEventListener::remove);
-@@ -2151,4 +2358,13 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -2168,4 +2375,13 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
      public void cleanCapabilityListenerReferences() {
          capListenerHolder.clean();
      }

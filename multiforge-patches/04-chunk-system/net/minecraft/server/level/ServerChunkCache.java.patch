@@ -33,22 +33,25 @@
          } else {
              ProfilerFiller profiler = Profiler.get();
              profiler.incrementCounter("getChunk");
-@@ -168,7 +193,14 @@ public class ServerChunkCache extends ChunkSource implements net.neoforged.neofo
+@@ -168,7 +193,17 @@ public class ServerChunkCache extends ChunkSource implements net.neoforged.neofo
  
              profiler.incrementCounter("getChunkCacheMiss");
              CompletableFuture<ChunkResult<ChunkAccess>> serverFuture = this.getChunkFutureMainThread(x, z, targetStatus, loadOrGenerate);
 +            // MultiForge: a region ticked inline waits here for the load itself; like a
-+            // worker's hand-off, that is not the region's own time.
-+            boolean mf$inlineWait = net.multiforge.neoforge.chunk.MainThreadHandoff.enterInline(serverFuture);
-+            try {
++            // worker's hand-off, that is not the region's own time. The block scopes
++            // mf$inlineWait, so Vanilla's locals keep their slots for mixins.
++            {
++                boolean mf$inlineWait = net.multiforge.neoforge.chunk.MainThreadHandoff.enterInline(serverFuture);
++                try {
              this.mainThreadProcessor.managedBlock(serverFuture::isDone);
-+            } finally {
-+                net.multiforge.neoforge.chunk.MainThreadHandoff.exitInline(mf$inlineWait);
++                } finally {
++                    net.multiforge.neoforge.chunk.MainThreadHandoff.exitInline(mf$inlineWait);
++                }
 +            }
              ChunkResult<ChunkAccess> chunkResult = serverFuture.join();
              ChunkAccess chunk = chunkResult.orElse(null);
              if (chunk == null && loadOrGenerate) {
-@@ -183,7 +215,16 @@ public class ServerChunkCache extends ChunkSource implements net.neoforged.neofo
+@@ -183,7 +218,16 @@ public class ServerChunkCache extends ChunkSource implements net.neoforged.neofo
      @Override
      public @Nullable LevelChunk getChunkNow(int x, int z) {
          if (Thread.currentThread() != this.mainThread) {
@@ -66,7 +69,7 @@
          } else {
              Profiler.get().incrementCounter("getChunkNow");
              long pos = ChunkPos.pack(x, z);
-@@ -214,6 +255,8 @@ public class ServerChunkCache extends ChunkSource implements net.neoforged.neofo
+@@ -214,6 +258,8 @@ public class ServerChunkCache extends ChunkSource implements net.neoforged.neofo
      }
  
      private void clearCache() {
@@ -75,7 +78,7 @@
          Arrays.fill(this.lastChunkPos, ChunkPos.INVALID_CHUNK_POS);
          Arrays.fill(this.lastChunkStatus, null);
          Arrays.fill(this.lastChunk, null);
-@@ -542,6 +585,9 @@ public class ServerChunkCache extends ChunkSource implements net.neoforged.neofo
+@@ -652,6 +698,9 @@ public class ServerChunkCache extends ChunkSource implements net.neoforged.neofo
      }
  
      public void addTicket(Ticket ticket, ChunkPos pos) {
@@ -85,7 +88,7 @@
          this.ticketStorage.addTicket(ticket, pos);
      }
  
-@@ -560,10 +606,12 @@ public class ServerChunkCache extends ChunkSource implements net.neoforged.neofo
+@@ -670,10 +719,12 @@ public class ServerChunkCache extends ChunkSource implements net.neoforged.neofo
      }
  
      public void addTicketWithRadius(TicketType type, ChunkPos pos, int radius) {
