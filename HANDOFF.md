@@ -1,4 +1,4 @@
-# Handoff: where MultiForge stands (2026-12-11, updated after v1.14.2 and alpha.7)
+# Handoff: where MultiForge stands (2026-12-13, updated after v1.14.3 and alpha.8)
 
 Written for the next agent (Jarvis / Claude Code). Rebuilt from the ZCode "MultiForge" session
 (last run 2026-12-08) and ZCode's project notes. ZCode ran on GLM; from here on work happens in
@@ -273,6 +273,39 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   cps). ATM10 with **walking** bots (all earlier soaks used `walk=false`) is worldgen-bound: 16
   bots walking into fresh terrain need ~56 chunks/s; v1.14.1 managed 5.2 TPS there. Results in
   `~/mf-results/walk-*`, `gen-*`, `track-*`, `pelican/`.
+
+## Conquest Reforged, v1.14.3 and alpha.8 (2026-12-12/13)
+- **Bug (from the Conquest agent, `~/Projects/conquest-server/MULTIFORGE-FEEDBACK.md`):** Radium 0.13.1's
+  `util.entity_movement_tracking` mixin crashed Conquest Reforged on v1.14.2 at the first entity load
+  ("Critical injection failure: LVT ... onMove"). The 05 patch declared `mf$found` before Vanilla's
+  `entitysection`, so the slot the mixin captures held a boolean.
+- **#191:** `checkMixinTargets` now also compares Vanilla local slots (pristine compiled with `-g`, by
+  name and type, parameters skipped). It found 40 locals in 13 methods on 1.21.1; all fixed, none
+  allow-listed. Techniques are in `multiforge-patches/README.md`: scope `mf$` locals in a `{ }` block,
+  declare the Vanilla local before a `synchronized`, reuse a Vanilla local, or use a field.
+  `ServerLevel.tick`'s block/fluid drain is inline again (`mfTickBlockFluidTicksAll` removed).
+  `scripts/mf-patches.py fixup` stages whole files; splitting a file's hunks across groups took a
+  helper (`/tmp/mfsplit/split.py`, blame-based, not kept).
+- Verified: v1.14.2 reproduces the crash locally with Conquest's exact Radium jar; the fix runs clean.
+  The full Conquest server mod set (pack 1.7.0; jars in `~/mf-packs/conquest-test`, MedievalArmsCR
+  copied from Pelican) boots on v1.14.3 with every Radium mixin on except the stock-too
+  `moving_block_shapes`. **Released v1.14.3** (#192 bump). #196 adds Conquest Reforged to
+  `docs/compatibility.md` §2.
+- **Distant Horizons pregen (feedback item 3), local A/B** (`~/mf-packs/dh-test`, DH 3.4.0, idle
+  server, `dh pregen start minecraft:overworld 0 0 160`): stock ~430 chunks/s, MultiForge ~345, both
+  finish, 0 "has expired", 0 violations. The Pelican stall (0-1 cps, expired sections) did not
+  reproduce. It happened there with Chunky and a flying player at the same time on 8 vCPUs, which
+  points at load rather than a MultiForge deadlock. It's unconfirmed until the Pelican case is A/B'd on
+  stock.
+- **26.1 (done by a parallel builder session):** #193 ports the gate (27 locals in 13 methods,
+  including 26.1-only `EnvironmentAttributeSystem$ValueSampler.getDimensionValue`). Lithium 0.24.7
+  for 26.1 reads a field in `onMove`, so 26.1 wasn't hit that way. #195: the modpack egg adds
+  `-Xmx12G` when panel memory is 0. MaxRAMPercentage had sized the heap from the Proxmox host: the
+  Pelican ATM11 JVM had MaxHeapSize 432 GB and had committed 69 GB in a 68 GB LXC. The live server
+  now has panel memory 32768 (DB backups in `pelican:/root/backups`, Wings resynced).
+  mc26.1.2-v2.0.0-alpha.8 (#194) goes to Pelican after its nightly.
+- Two builder sessions ran at once on this repo (Aetheris started both); they split by release line
+  over SendMessage. Check `ListAgents` before starting.
 
 ## Open work (in rough priority)
 1. **In-game check** on the live ATM10 server (needs a player): Pollen Sieve into an Advanced
