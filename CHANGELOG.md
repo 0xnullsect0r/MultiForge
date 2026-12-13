@@ -1,5 +1,43 @@
 # CHANGELOG
 
+## mc26.1.2-v2.0.0-alpha.8 — Minecraft 26.1.2
+
+**Still alpha. Not for important worlds.** Use it only on a world you can lose.
+Loading a 1.21.1 world in 26.1.2 upgrades it permanently. Needs Java 25 and a
+pinned release (`MF_VERSION=mc26.1.2-v2.0.0-alpha.8`): `latest` stays on the
+1.21.1 line, and this prerelease is never offered to 1.21.1 servers.
+
+Install into a new, empty server directory:
+
+```
+curl -fsSL https://github.com/0xnullsect0r/MultiForge/releases/download/mc26.1.2-v2.0.0-alpha.8/multiforge-update.sh | MF_VERSION=mc26.1.2-v2.0.0-alpha.8 JAVA_HOME=/path/to/jdk-25 sh
+```
+
+### What changed since alpha.7
+
+- **Mods that capture Vanilla locals apply again.** MultiForge's patches
+  declared new locals (or opened a `synchronized` block) ahead of Vanilla's in
+  13 methods, so 27 Vanilla locals sat in other slots and a mixin capturing
+  them by position failed with "Critical injection failure". On 1.21.1 this
+  crashed Conquest Reforged servers through Radium's
+  `entity_movement_tracking` mixin. Every patched method keeps Vanilla's
+  locals in their slots now, and the build checks it (`checkMixinTargets`)
+  (#193).
+
+### What has been tested
+
+- All required GameTests pass, with every region on a worker, in hybrid and
+  in strict mode.
+- All the Mods 11 **0.17.0-beta** boots on this build with no mixin injection
+  failure and ticks at 20 TPS.
+- alpha.7's tests still stand: ATM 11 on a Pelican panel server with 20
+  walking protocol bots, no crash and no disconnects.
+
+### What has not been tested
+
+- Real players on any modpack, and worlds with real history.
+- Upgrading a world from 1.21.1. Do not do this with an alpha.
+
 ## mc26.1.2-v2.0.0-alpha.7 — Minecraft 26.1.2
 
 **Still alpha. Not for important worlds.** Use it only on a world you can lose.
