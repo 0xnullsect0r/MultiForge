@@ -48,7 +48,9 @@ License v3.0. Full design in `docs/blueprint.md`.
 7. **Patches keep Vanilla's members for mixins.** No new lambdas in a
    patched Vanilla class (use a nested `MfLambdas` class or a method
    reference), no Vanilla body moved out of its method, no change to what a
-   Vanilla lambda captures. `:neoforge:checkMixinTargets` enforces it; see
+   Vanilla lambda captures, no Vanilla local moved to another slot (no new
+   local or `synchronized` before one unless scoped).
+   `:neoforge:checkMixinTargets` enforces it; see
    `multiforge-patches/README.md`.
 
 ## Region-tick conventions

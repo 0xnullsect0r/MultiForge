@@ -1,18 +1,19 @@
 --- a/net/minecraft/server/level/ServerChunkCache.java
 +++ b/net/minecraft/server/level/ServerChunkCache.java
-@@ -348,8 +348,10 @@ public class ServerChunkCache extends ChunkSource implements net.neoforged.neofo
+@@ -348,8 +348,11 @@ public class ServerChunkCache extends ChunkSource implements net.neoforged.neofo
              if (this.level.tickRateManager().runsNormally()) {
                  profilerfiller.popPush("naturalSpawnCount");
                  int l = this.distanceManager.getNaturalSpawnChunkCount();
-+                // MultiForge (multiforge-patches/02-region-tick/): one entity snapshot, shared with the per-region spawn states.
-+                Iterable<Entity> mf$entities = this.level.getAllEntities();
++                // MultiForge (multiforge-patches/02-region-tick/): one entity snapshot, shared with the per-region
++                // spawn states; a field, not a local, so Vanilla's locals keep their slots for mixins.
++                this.mfSpawnEntities = this.level.getAllEntities();
                  NaturalSpawner.SpawnState naturalspawner$spawnstate = NaturalSpawner.createState(
 -                    l, this.level.getAllEntities(), this::getFullChunk, new LocalMobCapCalculator(this.chunkMap)
-+                    l, mf$entities, this::getFullChunk, new LocalMobCapCalculator(this.chunkMap)
++                    l, this.mfSpawnEntities, this::getFullChunk, new LocalMobCapCalculator(this.chunkMap)
                  );
                  this.lastSpawnState = naturalspawner$spawnstate;
                  profilerfiller.popPush("spawnAndTick");
-@@ -358,6 +360,12 @@ public class ServerChunkCache extends ChunkSource implements net.neoforged.neofo
+@@ -358,6 +361,12 @@ public class ServerChunkCache extends ChunkSource implements net.neoforged.neofo
                  int k = this.level.getGameRules().getInt(GameRules.RULE_RANDOMTICKING);
                  boolean flag = this.level.getLevelData().getGameTime() % 400L == 0L;
  
@@ -20,12 +21,12 @@
 +                // active, each chunk's random ticks and natural spawning run in
 +                // the region owning it (mfTickRegionChunks), after this method.
 +                if (net.multiforge.neoforge.RegionizedTickCoordinator.regionsHandleChunkTicks(this.level)) {
-+                    this.mfQueueRegionChunkTicks(list, j, flag1, k, flag, naturalspawner$spawnstate, l, mf$entities);
++                    this.mfQueueRegionChunkTicks(list, j, flag1, k, flag, naturalspawner$spawnstate, l, this.mfSpawnEntities);
 +                } else
                  for (ServerChunkCache.ChunkAndHolder serverchunkcache$chunkandholder : list) {
                      LevelChunk levelchunk1 = serverchunkcache$chunkandholder.chunk;
                      ChunkPos chunkpos = levelchunk1.getPos();
-@@ -380,12 +388,175 @@ public class ServerChunkCache extends ChunkSource implements net.neoforged.neofo
+@@ -380,12 +389,177 @@ public class ServerChunkCache extends ChunkSource implements net.neoforged.neofo
              }
  
              profilerfiller.popPush("broadcast");
@@ -58,6 +59,8 @@
 +    private boolean mfSpawnPersistent;
 +    @Nullable
 +    private List<ServerChunkCache.ChunkAndHolder> mfBroadcastAfterRegions;
++    // tickChunks' entity snapshot for this tick's spawn states (server thread only).
++    private Iterable<Entity> mfSpawnEntities;
 +    // Chunk ticks a region found had passed to another region (split after queueing), run by mfAfterRegions.
 +    private final java.util.concurrent.ConcurrentLinkedQueue<Runnable> mfChunkTickStragglers = new java.util.concurrent.ConcurrentLinkedQueue<>();
 +
@@ -201,7 +204,7 @@
      private void getFullChunk(long p_8371_, Consumer<LevelChunk> p_8372_) {
          ChunkHolder chunkholder = this.getVisibleChunkIfPresent(p_8371_);
          if (chunkholder != null) {
-@@ -535,7 +706,11 @@ public class ServerChunkCache extends ChunkSource implements net.neoforged.neofo
+@@ -535,7 +709,11 @@ public class ServerChunkCache extends ChunkSource implements net.neoforged.neofo
  
          @Override
          protected Runnable wrapRunnable(Runnable p_8506_) {
@@ -214,7 +217,7 @@
          }
  
          @Override
-@@ -569,4 +744,18 @@ public class ServerChunkCache extends ChunkSource implements net.neoforged.neofo
+@@ -569,4 +747,18 @@ public class ServerChunkCache extends ChunkSource implements net.neoforged.neofo
              }
          }
      }

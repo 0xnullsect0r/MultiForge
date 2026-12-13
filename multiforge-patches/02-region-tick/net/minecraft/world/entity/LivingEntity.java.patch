@@ -89,21 +89,19 @@
          if (this.isInvulnerableTo(p_21016_)) {
              return false;
          } else if (this.level().isClientSide) {
-@@ -2848,7 +2862,13 @@ public abstract class LivingEntity extends Entity implements Attackable, net.neo
+@@ -2848,7 +2862,10 @@ public abstract class LivingEntity extends Entity implements Attackable, net.neo
                      }
                  }
  
+-                for (Entity entity1 : list) {
 +                // MultiForge (multiforge-patches/02-region-tick/): push at most
 +                // maxEntityCollisions entities per tick (0 = all, Vanilla). The cramming
 +                // check above still counts every overlapping entity.
-+                int mf$maxPushes = net.multiforge.neoforge.world.EntityActivation.maxEntityCollisions();
-+                int mf$pushes = 0;
-                 for (Entity entity1 : list) {
-+                    if (mf$maxPushes > 0 && mf$pushes++ >= mf$maxPushes) break;
++                for (Entity entity1 : net.multiforge.neoforge.world.EntityActivation.pushTargets(list)) {
                      this.doPush(entity1);
                  }
              }
-@@ -3031,6 +3051,7 @@ public abstract class LivingEntity extends Entity implements Attackable, net.neo
+@@ -3031,6 +3048,7 @@ public abstract class LivingEntity extends Entity implements Attackable, net.neo
      }
  
      public final void setAbsorptionAmount(float p_21328_) {
@@ -111,7 +109,7 @@
          this.internalSetAbsorptionAmount(Mth.clamp(p_21328_, 0.0F, this.getMaxAbsorption()));
      }
  
-@@ -3515,6 +3536,7 @@ public abstract class LivingEntity extends Entity implements Attackable, net.neo
+@@ -3515,6 +3533,7 @@ public abstract class LivingEntity extends Entity implements Attackable, net.neo
       * @param cure the EffectCure being used
       */
      public boolean removeEffectsCuredBy(net.neoforged.neoforge.common.EffectCure cure) {
