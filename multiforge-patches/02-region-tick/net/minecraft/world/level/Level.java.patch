@@ -40,7 +40,7 @@
                  return false;
              } else {
                  BlockState newState = this.getBlockState(pos);
-@@ -503,32 +507,122 @@ public abstract class Level extends net.neoforged.neoforge.attachment.Attachment
+@@ -503,32 +507,125 @@ public abstract class Level extends net.neoforged.neoforge.attachment.Attachment
      }
  
      public void addBlockEntityTicker(TickingBlockEntity ticker) {
@@ -128,31 +128,37 @@
 -        if (!this.pendingFreshBlockEntities.isEmpty()) {
 -            this.freshBlockEntities.addAll(this.pendingFreshBlockEntities);
 -            this.pendingFreshBlockEntities.clear();
-+        java.util.List<BlockEntity> mf$fresh;
-+        synchronized (this.freshBlockEntities) {
-+            if (!this.pendingFreshBlockEntities.isEmpty()) {
-+                this.freshBlockEntities.addAll(this.pendingFreshBlockEntities);
-+                this.pendingFreshBlockEntities.clear();
++        // MultiForge: mf$fresh is scoped so Vanilla's locals below keep their slots for mixins.
++        {
++            java.util.List<BlockEntity> mf$fresh;
++            synchronized (this.freshBlockEntities) {
++                if (!this.pendingFreshBlockEntities.isEmpty()) {
++                    this.freshBlockEntities.addAll(this.pendingFreshBlockEntities);
++                    this.pendingFreshBlockEntities.clear();
++                }
++                this.tickingBlockEntities = true;
++                mf$fresh = java.util.List.copyOf(this.freshBlockEntities);
++                this.freshBlockEntities.clear();
 +            }
-+            this.tickingBlockEntities = true;
-+            mf$fresh = java.util.List.copyOf(this.freshBlockEntities);
-+            this.freshBlockEntities.clear();
++            // NeoForge's onLoad pass always runs here, on the server thread, even when
++            // regions tick the block entities (they tick after this method returns).
++            if (!mf$fresh.isEmpty()) {
++                mf$fresh.forEach(blockEntity -> {
++                    // Only call onLoad() on BEs which have been fully added to the level, prevents crashes with BEs that
++                    // were discarded due to incompatibility with the BlockState at their position
++                    if (!blockEntity.isRemoved() && blockEntity.hasLevel()) {
++                        blockEntity.onLoad();
++                    }
++                });
++            }
          }
 -        this.tickingBlockEntities = true;
 -        if (!this.freshBlockEntities.isEmpty()) {
 -            this.freshBlockEntities.forEach(blockEntity -> {
-+        // NeoForge's onLoad pass always runs here, on the server thread, even when
-+        // regions tick the block entities (they tick after this method returns).
-+        if (!mf$fresh.isEmpty()) {
-+            mf$fresh.forEach(blockEntity -> {
-                 // Only call onLoad() on BEs which have been fully added to the level, prevents crashes with BEs that
-                 // were discarded due to incompatibility with the BlockState at their position
-                 if (!blockEntity.isRemoved() && blockEntity.hasLevel()) {
-                     blockEntity.onLoad();
-                 }
-             });
--            this.freshBlockEntities.clear();
-+        }
+-                // Only call onLoad() on BEs which have been fully added to the level, prevents crashes with BEs that
+-                // were discarded due to incompatibility with the BlockState at their position
+-                if (!blockEntity.isRemoved() && blockEntity.hasLevel()) {
+-                    blockEntity.onLoad();
 +        if (net.multiforge.neoforge.RegionizedTickCoordinator.regionsHandleBlockEntities(this)) {
 +            // Route the tickers this level still holds into their regions; those whose
 +            // chunk is not regionized yet stay here for the next tick.
@@ -169,13 +175,15 @@
 +                        (net.minecraft.server.level.ServerLevel) this, mf$held);
 +                synchronized (this.freshBlockEntities) {
 +                    this.blockEntityTickers.addAll(mf$left);
-+                }
+                 }
+-            });
+-            this.freshBlockEntities.clear();
 +            }
 +            return;
          }
          if (!this.pendingBlockEntityTickers.isEmpty()) {
              this.blockEntityTickers.addAll(this.pendingBlockEntityTickers);
-@@ -547,7 +618,9 @@ public abstract class Level extends net.neoforged.neoforge.attachment.Attachment
+@@ -547,7 +644,9 @@ public abstract class Level extends net.neoforged.neoforge.attachment.Attachment
              }
          }
  
@@ -186,7 +194,7 @@
      }
  
      public <T extends Entity> void guardEntityTick(Consumer<T> tick, T entity) {
-@@ -693,7 +766,10 @@ public abstract class Level extends net.neoforged.neoforge.attachment.Attachment
+@@ -693,7 +792,10 @@ public abstract class Level extends net.neoforged.neoforge.attachment.Attachment
          if (!this.isInValidBounds(pos)) {
              return null;
          } else {
@@ -198,7 +206,7 @@
                  ? null
                  : this.getChunkAt(pos).getBlockEntity(pos, LevelChunk.EntityCreationType.IMMEDIATE);
          }
-@@ -1070,8 +1146,16 @@ public abstract class Level extends net.neoforged.neoforge.attachment.Attachment
+@@ -1070,8 +1172,16 @@ public abstract class Level extends net.neoforged.neoforge.attachment.Attachment
      public abstract RecipeAccess recipeAccess();
  
      public BlockPos getBlockRandomPos(int xo, int yo, int zo, int yMask) {
@@ -217,7 +225,7 @@
          return new BlockPos(xo + (val & 15), yo + (val >> 16 & yMask), zo + (val >> 8 & 15));
      }
  
-@@ -1084,13 +1168,13 @@ public abstract class Level extends net.neoforged.neoforge.attachment.Attachment
+@@ -1084,13 +1194,13 @@ public abstract class Level extends net.neoforged.neoforge.attachment.Attachment
          return this.biomeManager;
      }
  
@@ -233,7 +241,7 @@
          if (value > maxEntityRadius)
              maxEntityRadius = value;
          return maxEntityRadius;
-@@ -1102,9 +1186,68 @@ public abstract class Level extends net.neoforged.neoforge.attachment.Attachment
+@@ -1102,9 +1212,68 @@ public abstract class Level extends net.neoforged.neoforge.attachment.Attachment
  
      protected abstract LevelEntityGetter<Entity> getEntities();
  

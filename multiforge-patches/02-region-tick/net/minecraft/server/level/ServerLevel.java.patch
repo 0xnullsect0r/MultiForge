@@ -21,7 +21,7 @@
      protected final Raids raids;
      private final ObjectLinkedOpenHashSet<BlockEventData> blockEvents = new ObjectLinkedOpenHashSet<>();
      private final List<BlockEventData> blockEventsToReschedule = new ArrayList<>(64);
-@@ -386,12 +400,17 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -386,12 +400,22 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
          }
  
          profiler.push("tickPending");
@@ -29,19 +29,25 @@
 +        // this level's regions do after this method returns.
 +        this.mfRegionRunsBlockTicks = !this.isDebug() && runs;
 +        this.mfRegionRunsBlockEvents = runs;
-+        boolean mf$regionTicks = net.multiforge.neoforge.RegionizedTickCoordinator.regionsHandleBlockFluidTicks(this);
          if (!this.isDebug() && runs) {
              long tick = this.getGameTime();
              profiler.push("blockTicks");
 -            this.blockTicks.tick(tick, 65536, this::tickBlock);
-+            if (!mf$regionTicks) this.blockTicks.tick(tick, 65536, this::tickBlock);
-             profiler.popPush("fluidTicks");
+-            profiler.popPush("fluidTicks");
 -            this.fluidTicks.tick(tick, 65536, this::tickFluid);
-+            if (!mf$regionTicks) this.fluidTicks.tick(tick, 65536, this::tickFluid);
++            // MultiForge: with regions, each chunk's owning region drains its block and fluid
++            // ticks; Vanilla's drain stays inline (no new local, so Vanilla's keep their slots).
++            if (!net.multiforge.neoforge.RegionizedTickCoordinator.regionsHandleBlockFluidTicks(this)) {
++                this.blockTicks.tick(tick, 65536, this::tickBlock);
++                profiler.popPush("fluidTicks");
++                this.fluidTicks.tick(tick, 65536, this::tickFluid);
++            } else {
++                profiler.popPush("fluidTicks");
++            }
              profiler.pop();
          }
  
-@@ -418,6 +437,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -418,6 +442,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
              this.emptyTime++;
          }
  
@@ -49,7 +55,7 @@
          if (this.emptyTime < 300) {
              profiler.push("entities");
              if (this.dragonFight != null && runs) {
-@@ -476,6 +496,59 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -476,6 +501,59 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
          this.environmentAttributes().invalidateTickCache();
      }
  
@@ -109,7 +115,7 @@
      @Override
      public boolean shouldTickBlocksAt(long chunkPos) {
          return this.chunkSource.chunkMap.getDistanceManager().inBlockTickingRange(chunkPos);
-@@ -650,7 +723,16 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -650,7 +728,16 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
      }
  
      public boolean isHandlingTick() {
@@ -127,7 +133,7 @@
      }
  
      public boolean canSleepThroughNights() {
-@@ -1159,7 +1241,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1159,7 +1246,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
  
      @Override
      public void sendBlockUpdated(BlockPos pos, BlockState old, BlockState current, int updateFlags) {
@@ -136,7 +142,7 @@
              String message = "recursive call to sendBlockUpdated";
              Util.logAndPauseIfInIde("recursive call to sendBlockUpdated", new IllegalStateException("recursive call to sendBlockUpdated"));
          }
-@@ -1172,6 +1254,12 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1172,6 +1259,12 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
              List<PathNavigation> navigationsToUpdate = new ObjectArrayList<>();
  
              for (Mob navigatingMob : this.navigatingMobs) {
@@ -149,7 +155,7 @@
                  PathNavigation pathNavigation = navigatingMob.getNavigation();
                  if (pathNavigation.shouldRecomputePath(pos)) {
                      navigationsToUpdate.add(pathNavigation);
-@@ -1179,13 +1267,13 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1179,13 +1272,13 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
              }
  
              try {
@@ -165,7 +171,7 @@
              }
          }
      }
-@@ -1279,11 +1367,30 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1279,11 +1372,30 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
  
      @Override
      public void blockEvent(BlockPos pos, Block block, int b0, int b1) {
@@ -196,7 +202,7 @@
  
          while (!this.blockEvents.isEmpty()) {
              BlockEventData eventData = this.blockEvents.removeFirst();
-@@ -1682,6 +1789,9 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1682,6 +1794,9 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
  
      @VisibleForTesting
      public void clearBlockEvents(BoundingBox bb) {
@@ -206,7 +212,7 @@
          this.blockEvents.removeIf(e -> bb.isInside(e.pos()));
      }
  
-@@ -1957,7 +2067,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1957,7 +2072,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
              }
  
              if (entity instanceof Mob mob) {
@@ -215,7 +221,7 @@
                      String message = "onTrackingStart called during navigation iteration";
                      Util.logAndPauseIfInIde(
                          "onTrackingStart called during navigation iteration", new IllegalStateException("onTrackingStart called during navigation iteration")
-@@ -1985,7 +2095,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1985,7 +2100,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
              }
  
              if (entity instanceof Mob mob) {

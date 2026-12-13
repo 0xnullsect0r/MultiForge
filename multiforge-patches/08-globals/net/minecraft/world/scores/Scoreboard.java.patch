@@ -52,7 +52,7 @@
          final boolean canModify = forceWritable || !objective.getCriteria().isReadOnly();
          PlayerScores playerScore = this.getOrCreatePlayerInfo(scoreHolder.getScoreboardName());
          final MutableBoolean requiresSync = new MutableBoolean();
-@@ -84,11 +91,14 @@ public class Scoreboard {
+@@ -84,17 +91,23 @@ public class Scoreboard {
  
              @Override
              public int get() {
@@ -63,11 +63,22 @@
  
              @Override
              public void set(int value) {
++                // MultiForge: Vanilla's locals are declared before the lock's hidden local, in their slots.
++                boolean hasChanged;
++                Component newDisplay;
 +                synchronized (Scoreboard.this) {
                  if (!canModify) {
                      throw new IllegalStateException("Cannot modify read-only score");
                  } else {
-@@ -110,30 +120,39 @@ public class Scoreboard {
+-                    boolean hasChanged = requiresSync.isTrue();
++                    hasChanged = requiresSync.isTrue();
+                     if (objective.displayAutoUpdate()) {
+-                        Component newDisplay = scoreHolder.getDisplayName();
++                        newDisplay = scoreHolder.getDisplayName();
+                         if (newDisplay != null && !newDisplay.equals(score.display())) {
+                             score.display(newDisplay);
+                             hasChanged = true;
+@@ -110,30 +123,39 @@ public class Scoreboard {
                          this.sendScoreToPlayers();
                      }
                  }
@@ -107,7 +118,7 @@
              }
  
              @Override
-@@ -147,12 +166,14 @@ public class Scoreboard {
+@@ -147,12 +169,14 @@ public class Scoreboard {
              }
  
              private void setLocked(boolean locked) {
@@ -122,7 +133,7 @@
              }
  
              private void sendScoreToPlayers() {
-@@ -162,12 +183,12 @@ public class Scoreboard {
+@@ -162,12 +186,12 @@ public class Scoreboard {
          };
      }
  
@@ -137,7 +148,7 @@
          List<PlayerScoreEntry> result = new ArrayList<>();
          this.playerScores.forEach((player, scores) -> {
              Score score = scores.get(objective);
-@@ -178,26 +199,26 @@ public class Scoreboard {
+@@ -178,26 +202,26 @@ public class Scoreboard {
          return result;
      }
  
@@ -171,7 +182,7 @@
          PlayerScores scores = this.playerScores.get(player.getScoreboardName());
          if (scores != null) {
              boolean hasRemoved = scores.remove(objective);
-@@ -212,12 +233,12 @@ public class Scoreboard {
+@@ -212,12 +236,12 @@ public class Scoreboard {
          }
      }
  
@@ -186,7 +197,7 @@
          this.objectivesByName.remove(objective.getName());
  
          for (DisplaySlot value : DisplaySlot.values()) {
-@@ -238,19 +259,19 @@ public class Scoreboard {
+@@ -238,19 +262,19 @@ public class Scoreboard {
          this.onObjectiveRemoved(objective);
      }
  
@@ -210,7 +221,7 @@
          PlayerTeam team = this.getPlayerTeam(name);
          if (team != null) {
              LOGGER.warn("Requested creation of existing team '{}'", name);
-@@ -263,26 +284,28 @@ public class Scoreboard {
+@@ -263,26 +287,28 @@ public class Scoreboard {
          }
      }
  
@@ -242,7 +253,7 @@
          PlayerTeam team = this.getPlayersTeam(player);
          if (team != null) {
              this.removePlayerFromTeam(player, team);
-@@ -292,65 +315,66 @@ public class Scoreboard {
+@@ -292,65 +318,66 @@ public class Scoreboard {
          }
      }
  
@@ -327,7 +338,7 @@
          return this.playerScores
              .entrySet()
              .stream()
-@@ -367,7 +391,7 @@ public class Scoreboard {
+@@ -367,7 +394,7 @@ public class Scoreboard {
              .toList();
      }
  
@@ -336,7 +347,7 @@
          Objective objective = this.getObjective(score.objective);
          if (objective == null) {
              LOGGER.error("Unknown objective {} for name {}, ignoring", score.objective, score.owner);
-@@ -376,11 +400,11 @@ public class Scoreboard {
+@@ -376,11 +403,11 @@ public class Scoreboard {
          }
      }
  
@@ -350,7 +361,7 @@
          PlayerTeam team = this.addPlayerTeam(packed.name());
          packed.displayName().ifPresent(team::setDisplayName);
          packed.color().ifPresent(team::setColor);
-@@ -397,11 +421,11 @@ public class Scoreboard {
+@@ -397,11 +424,11 @@ public class Scoreboard {
          }
      }
  
@@ -364,7 +375,7 @@
          this.addObjective(
              objective.name(),
              objective.criteria(),
-@@ -412,7 +436,7 @@ public class Scoreboard {
+@@ -412,7 +439,7 @@ public class Scoreboard {
          );
      }
  
