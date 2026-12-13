@@ -8,7 +8,7 @@ Claude Code. House rules are in CLAUDE.md, CONTRIBUTING.md and RELEASING.md; thi
 | Line | Branch | Tags | Latest |
 |---|---|---|---|
 | Minecraft 1.21.1 (ATM10) | `develop` → `main` (PRs, required checks on `main`) | `v1.X.Y` | **v1.14.2** (2026-12-11, NeoForge 21.1.268) |
-| Minecraft 26.1.2 (ATM11) | `port/26.1.2` (worktree `~/MultiForge-port`) | `mc26.1.2-v2.X.Y-alpha.N` | **mc26.1.2-v2.0.0-alpha.7** (2026-12-11, prerelease) |
+| Minecraft 26.1.2 (ATM11) | `port/26.1.2` (worktree `~/MultiForge-port`) | `mc26.1.2-v2.X.Y-alpha.N` | **mc26.1.2-v2.0.0-alpha.8** (2026-12-13, prerelease) |
 
 The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches built on it) into
 `develop`/`main`.** Fixes move between the lines as backports.
@@ -303,7 +303,10 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   `-Xmx12G` when panel memory is 0. MaxRAMPercentage had sized the heap from the Proxmox host: the
   Pelican ATM11 JVM had MaxHeapSize 432 GB and had committed 69 GB in a 68 GB LXC. The live server
   now has panel memory 32768 (DB backups in `pelican:/root/backups`, Wings resynced).
-  mc26.1.2-v2.0.0-alpha.8 (#194) goes to Pelican after its nightly.
+  **Released mc26.1.2-v2.0.0-alpha.8** (#194, tag on `port/26.1.2` 9c6bf3be; release-candidate
+  nightly green). Pelican updated alpha.7 → alpha.8 with the release updater (panel
+  `MULTIFORGE_VERSION` = 2.0.0-alpha.8): Done in 350 s, no injection failures, answers at
+  `atm11.nullsect0r.dev`.
 - Two builder sessions ran at once on this repo (Aetheris started both); they split by release line
   over SendMessage. Check `ListAgents` before starting.
 
