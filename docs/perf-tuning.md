@@ -99,6 +99,20 @@ when at least one whole unloaded section lies between them.
 After changing it, compare `/multiforge tickstats` over similar play and
 check the probes listed below.
 
+Measured on All the Mods 11 0.17 (MultiForge 2.0.0-alpha.8, 8-core Pelican
+node, pregenerated world, 20 protocol bots walking and building, 8 of them on
+a ring about 900 blocks from spawn and 12 at 1900), the same run at each size,
+first 7 minutes after placement:
+
+| `size` | Section | Overworld TPS | ms per tick | Regions | Largest region tick (p50) |
+|---|---|---|---|---|---|
+| 4 (default) | 16 chunks | 5.5–8.3 | 120–181 | 9–11 | 134 ms (65 sections) |
+| 3 | 8 chunks | 12.8–14.6 | 68–78 | 14–18 | 28–55 ms |
+
+Players a few hundred blocks apart shared one region at `size = 4` and were
+split at `size = 3`. Players who wander into each other still end up in one
+region at either size. On a server whose players spread out, try `size = 3`.
+
 ### Pins
 
 `/multiforge region pin` forces a rectangle's loaded chunks into one region.
