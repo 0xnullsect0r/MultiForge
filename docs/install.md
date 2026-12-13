@@ -17,6 +17,7 @@ All three land the same runtime + patched NeoForge fork. Post-install steps (EUL
 >   `curl -fsSL https://github.com/0xnullsect0r/MultiForge/releases/download/mc26.1.2-v2.0.0-alpha.1/multiforge-update.sh | MF_VERSION=mc26.1.2-v2.0.0-alpha.1 JAVA_HOME=/path/to/jdk-25 sh`
 > - **No crossing versions.** The updater and the converter refuse to move a server between Minecraft versions in either direction, because loading a world in a newer version upgrades it for good and a modpack's mods load on one version only.
 > - **`pelican-egg.json` is the 1.21.1 egg (Java 21).** Do not use it for 26.1.2; the modpack egg for 26.1 is separate and needs an exact version.
+> - **Give a modpack-egg server a memory limit.** Its heap is 80% of the container's memory. With the panel's memory at 0 (unlimited) the JVM would size it from the whole host, so the egg then caps the heap at 12 GB; set a real limit (16–32 GB for a large pack) instead.
 > - **No client debug mod yet.** `multiforge-client` is not ported to 26.1.2.
 
 **Requirements**
