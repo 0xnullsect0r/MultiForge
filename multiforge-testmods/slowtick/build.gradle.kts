@@ -13,7 +13,7 @@
 
 plugins {
     id("multiforge.base")
-    id("net.neoforged.moddev") version "2.0.149"
+    id("net.neoforged.moddev") version "2.0.150"
 }
 
 description = "MultiForge fixture mod mftest_slowtick — see multiforge-testmods/README.md."
