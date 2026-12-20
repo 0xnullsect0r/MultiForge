@@ -70,9 +70,11 @@ public final class VanillaTickingBlockEntityAdapter implements net.multiforge.ru
 
     @Override
     public boolean shouldTick() {
-        return (!(level instanceof net.minecraft.server.level.ServerLevel serverLevel) || serverLevel.mfRegionRunsEntities)
+        net.minecraft.core.BlockPos blockPos = delegate.getPos();
+        return blockPos != null
+                && (!(level instanceof net.minecraft.server.level.ServerLevel serverLevel) || serverLevel.mfRegionRunsEntities)
                 && level.tickRateManager().runsNormally()
-                && level.shouldTickBlocksAt(delegate.getPos());
+                && level.shouldTickBlocksAt(blockPos);
     }
 
     @Override
