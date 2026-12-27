@@ -349,6 +349,13 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   needed at view 4, and the swarm task can't load one anyway (`-PworldSource` is console-only). The
   bench task exits 1 even on a clean run (`runBots` returns `minConnected == players && runner.isAlive()`).
   Unexplained, but the JSON is complete.
+- **Attempt 7** (4 bots, spread 800): **2 neighbouring regions on workers** (39 + 11 sections, splitting
+  and merging as the bots walked), but no JSON or probes. `gh pr merge --delete-branch` for #209 deleted
+  the `~/MultiForge-port` worktree (the branch was checked out there) while the run used it, and the
+  bench died at the end with `NoClassDefFoundError`. The worktree was re-added at `port/26.1.2`.
+  Everything committed was on origin. Lost: ignored build output only (no btrfs snapshots); the remains
+  are in `~/MultiForge-port.leftover-20261227`. **Don't use `--delete-branch` for a branch checked out
+  in a worktree.** Rerun attempt 7 to read the `*:cross-region` probes.
 
 ## Open work (in rough priority)
 1. **In-game check** on the live ATM10 server (needs a player): Pollen Sieve into an Advanced
