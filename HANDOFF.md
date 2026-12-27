@@ -326,6 +326,16 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   0 ownership violations logged. Also seen: a >10 s one-time `ThreadAffinityScanner` scan of a signed
   jar on the server thread at the first `RightClickBlock` post. Next: `-Pwalk=false`, spread ≥ 2048,
   `-Xmx20G`, `-PregionSize=8` at the smallest.
+- **Attempts 2 and 3** (2026-12-27; stationary bots, spread 2048, `-PregionSize=8`, `-Xmx20G`): neither reached
+  the measuring phase. Attempt 2 lost the server during bot placement: a `/tp` into fresh terrain held the
+  server thread > 240 s (sync worldgen, stock too; see #141). Attempt 3 (`-PrconTimeout=600`) was killed
+  by **systemd-oomd** at 13:00 after 16/16 bots joined. Aetheris runs Gradle jobs in
+  `aetheris-lane-gradle.slice`, with `memory.high` 12 GiB and `memory.max` 16 GiB (the lane slice: 31/37 GiB).
+  A 20 GB ATM11 heap cannot fit there, and attempt 1's 14 GB heap sat past `memory.high`. Reclaim
+  throttling explains its minutes-long stalls better than MultiForge does. **ATM11 swarms need a
+  larger lane, or need to run outside the Aetheris gradle slice (Ari's call).** Placement also needs
+  `-PrconTimeout=600` at spread 2048, or a pregenerated world. Still unanswered: whether ≥ 2 regions form
+  on ATM11 and what the cross-region probes (`*:cross-region`, `chunk.promotion.deferred`) show.
 
 ## Open work (in rough priority)
 1. **In-game check** on the live ATM10 server (needs a player): Pollen Sieve into an Advanced
