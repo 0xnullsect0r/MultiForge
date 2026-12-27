@@ -711,6 +711,42 @@ public class RegionTickBehaviourTests {
         });
     }
 
+    @GameTest(template = TestsMod.TEMPLATE_3x3)
+    @TestHolder(description = {
+            "A ticker whose position becomes null after it was wrapped (Lithium's sleeping block-entity ticker)",
+            "is not ticked instead of crashing the region tick with a NullPointerException."
+    })
+    static void tickerWithNullPosDoesNotTick(final DynamicTest test) {
+        test.onGameTest(helper -> {
+            BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+            java.util.concurrent.atomic.AtomicReference<BlockPos> currentPos = new java.util.concurrent.atomic.AtomicReference<>(pos);
+            net.minecraft.world.level.block.entity.TickingBlockEntity ticker = new net.minecraft.world.level.block.entity.TickingBlockEntity() {
+                @Override
+                public void tick() {}
+
+                @Override
+                public boolean isRemoved() {
+                    return false;
+                }
+
+                @Override
+                public BlockPos getPos() {
+                    return currentPos.get();
+                }
+
+                @Override
+                public String getType() {
+                    return "multiforge:null_pos_test";
+                }
+            };
+            net.multiforge.neoforge.tick.VanillaTickingBlockEntityAdapter adapter = new net.multiforge.neoforge.tick.VanillaTickingBlockEntityAdapter(
+                    helper.getLevel(), ticker);
+            currentPos.set(null);
+            helper.assertFalse(adapter.shouldTick(), "a ticker with no position must not tick");
+            helper.succeed();
+        });
+    }
+
     /**
      * Not {@code TicketType.FORCED}: at distance 2 that ticket equals the one {@code
      * setChunkForced} adds, and this test's end listener runs after the runner has
