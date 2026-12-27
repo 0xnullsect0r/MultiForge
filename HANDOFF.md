@@ -317,15 +317,15 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   (`tickerWithNullPosDoesNotTick`) as **#204** (develop 79eb9d85) and backported as **#205**
   (`port/26.1.2` 9ea9e44a). CI green on both heads; unreleased on both lines.
 - **ATM11 cross-region swarm, attempt 1** (`~/mf-tools/xregion-atm11.sh`, alpha.8 release installer,
-  ATM11 0.17.0-beta, 16 walking bots, spread 1024, `-PregionSize=4`, mobs 40, churn 1 s, `-Xmx14G`):
+  ATM11 0.17.0-beta, 16 walking bots, spread 1024, `-PregionSize=4` (invalid), mobs 40, churn 1 s, `-Xmx14G`):
   **did not exercise cross-region paths**: one region of 46 16×16-chunk sections ticked on the server
-  thread. The 4-chunk region size didn't take effect (check the `region_size_reply` handling in
-  `SwarmBench.setRegionSize`), and walking bots on 1024-block rings merged. From 12:21 the server stalled
+  thread. `-PregionSize=4` is below the minimum (8 chunks, `MultiForgeConfig.MIN_REGION_SIZE_SHIFT`;
+  the command rejects it by design), so the default size stayed, and walking bots on 1024-block rings merged. From 12:21 the server stalled
   for minutes (hang reports cycle through Epitaphs' `scheduleBackup` NBT save, ticker routing, Ice and
   Fire AI; old gen 91% of 14 GB), so RCON timed out. 3,072 placements / 3,057 breaks, 16/16 connected,
   0 ownership violations logged. Also seen: a >10 s one-time `ThreadAffinityScanner` scan of a signed
   jar on the server thread at the first `RightClickBlock` post. Next: `-Pwalk=false`, spread ≥ 2048,
-  `-Xmx20G`, and verify the region size before trusting the region count.
+  `-Xmx20G`, `-PregionSize=8` at the smallest.
 
 ## Open work (in rough priority)
 1. **In-game check** on the live ATM10 server (needs a player): Pollen Sieve into an Advanced
