@@ -336,6 +336,19 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   larger lane, or need to run outside the Aetheris gradle slice (Ari's call).** Placement also needs
   `-PrconTimeout=600` at spread 2048, or a pregenerated world. Still unanswered: whether ≥ 2 regions form
   on ATM11 and what the cross-region probes (`*:cross-region`, `chunk.promotion.deferred`) show.
+- **Attempts 4-6, under the 16 GiB cap** (2026-12-27, `-Xmx12G`, view 4, walking bots, mobs 20, churn 1 s,
+  3 min). Attempt 4 (6 bots, spread 400) gave one region. **Bench bug:** `SwarmBench` applied `-PregionSize`
+  only in armor-stand mode, so every bot swarm before this one ran with 16-chunk sections (fixed: #208
+  develop, #209 port). Attempt 5 (same, with the fix): 8-chunk sections, still one region at spread 400.
+  **Attempt 6 (4 bots, spread 1500): 4 regions ticking on workers** (17,946 worker region ticks), 20.0 TPS,
+  5.7 ms mean / 10.7 ms p99, RSS peak 9.3 GB, 0 ownership violations, 0 limbo, 0 overruns, clean stop.
+  Deferred cross-thread paths ran: `waypoint.deferred` 4,204, `entity.visibility.deferred` 388,
+  `chunk.promotion.deferred` 9, serial-lane hand-offs 23,181. **Not yet exercised: direct cross-region
+  mutations** (`reroutes` 0, no `*:cross-region` probe): the regions stayed far apart. Next is spread
+  ~700-1000 with walking bots, so regions border each other and split and merge. No pregenerated world was
+  needed at view 4, and the swarm task can't load one anyway (`-PworldSource` is console-only). The
+  bench task exits 1 even on a clean run (`runBots` returns `minConnected == players && runner.isAlive()`).
+  Unexplained, but the JSON is complete.
 
 ## Open work (in rough priority)
 1. **In-game check** on the live ATM10 server (needs a player): Pollen Sieve into an Advanced
