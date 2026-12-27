@@ -1,4 +1,4 @@
-# Handoff: where MultiForge stands (2026-12-13, updated after v1.14.3 and alpha.8)
+# Handoff: where MultiForge stands (2026-12-27, updated after #204/#205)
 
 Written for the next agent (Jarvis / Claude Code). Rebuilt from the ZCode "MultiForge" session
 (last run 2026-12-08) and ZCode's project notes. ZCode ran on GLM; from here on work happens in
@@ -309,6 +309,23 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   `atm11.nullsect0r.dev`.
 - Two builder sessions ran at once on this repo (Aetheris started both); they split by release line
   over SendMessage. Check `ListAgents` before starting.
+
+## Null-pos ticker fix and first ATM11 cross-region attempt (2026-12-26/27)
+- **#202** (outside contributor, reviewed as untrusted): Lithium's sleeping block-entity ticker returns
+  null from `getPos()`; `VanillaTickingBlockEntityAdapter.shouldTick()` passed it to
+  `shouldTickBlocksAt` → NPE in the region tick. Merged with a GameTest
+  (`tickerWithNullPosDoesNotTick`) as **#204** (develop 79eb9d85) and backported as **#205**
+  (`port/26.1.2` 9ea9e44a). CI green on both heads; unreleased on both lines.
+- **ATM11 cross-region swarm, attempt 1** (`~/mf-tools/xregion-atm11.sh`, alpha.8 release installer,
+  ATM11 0.17.0-beta, 16 walking bots, spread 1024, `-PregionSize=4`, mobs 40, churn 1 s, `-Xmx14G`):
+  **did not exercise cross-region paths**: one region of 46 16×16-chunk sections ticked on the server
+  thread. The 4-chunk region size didn't take effect (check the `region_size_reply` handling in
+  `SwarmBench.setRegionSize`), and walking bots on 1024-block rings merged. From 12:21 the server stalled
+  for minutes (hang reports cycle through Epitaphs' `scheduleBackup` NBT save, ticker routing, Ice and
+  Fire AI; old gen 91% of 14 GB), so RCON timed out. 3,072 placements / 3,057 breaks, 16/16 connected,
+  0 ownership violations logged. Also seen: a >10 s one-time `ThreadAffinityScanner` scan of a signed
+  jar on the server thread at the first `RightClickBlock` post. Next: `-Pwalk=false`, spread ≥ 2048,
+  `-Xmx20G`, and verify the region size before trusting the region count.
 
 ## Open work (in rough priority)
 1. **In-game check** on the live ATM10 server (needs a player): Pollen Sieve into an Advanced
