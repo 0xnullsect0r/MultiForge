@@ -483,7 +483,12 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
    `/root/backups/atm11-volume-pre-1.0.0-20261228-1853.tar.gz`, panel DB backup `*-pre-atm11-1.0.0.sqlite`,
    0.17 pack mods replaced by 1.0.0's, Chunky kept, config/kubegroovy/defaultconfigs/local overlaid, panel
    `PACK_URL`/`PACK_SHA256` set to 1.0.0. Boots to `Done`, 0 injection failures, 24 ERROR lines (pack noise,
-   as before). Next: the Pelican 30-bot protocol on 1.0.0.
+   as before). **30-bot protocol on 1.0.0** (scratch copy of the upgraded volume in
+   `/root/mf-scratch/atm11-100`, alpha.10, 40G): clustered 3.95 TPS (197 ms), spread 7.54 TPS (98 ms, p99
+   146) on 6 worker regions, 0 disconnects, 0 violations, 22.5 GB RSS, clean save. The spread ring was
+   fresh terrain in this world (the 0.17 run's 8.6 TPS had it pregenerated). Note for bots: 1.0.0 changes
+   the channel list, so `benchdist/multiforge-bench-channels.txt` must come from the 1.0.0 server (the 0.17
+   file is kept as `.0.17.txt`); a stale one fails NeoForge negotiation ("Incompatible client").
 2. Release #224 (MobEffectEvent$Applicable) in the next 26.1 prerelease.
 3. ATM11 tick rate: the rest of the serial lane needs a cheaper hand-off (batching), which changes the
    barrier tick model and needs Ari's OK (CLAUDE.md), see OWNER-ONLY.
