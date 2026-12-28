@@ -121,6 +121,11 @@ class EventTypeDomainMapTest {
                         "net.neoforged.neoforge.event.entity.player.PlayerEvent$HarvestCheck"))
                 .hasValueSatisfying(
                         listeners -> assertThat(listeners).contains("artifacts.neoforge.event.ArtifactHooksNeoForge"));
+        assertThat(EventTypeDomainMap.auditedListeners(
+                        "net.neoforged.neoforge.event.entity.living.MobEffectEvent$Applicable"))
+                .hasValueSatisfying(listeners -> assertThat(listeners)
+                        .contains("reliquary.item.WitherlessRoseItem")
+                        .doesNotContain("dev.architectury.event.forge.EventHandlerImplCommon"));
     }
 
     @Test

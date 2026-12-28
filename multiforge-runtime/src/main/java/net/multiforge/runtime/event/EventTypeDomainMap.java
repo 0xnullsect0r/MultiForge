@@ -481,6 +481,29 @@ public final class EventTypeDomainMap {
                 "net.allthemods.allthemodium.core.event.ATMEventListener$Common",
                 "artifacts.neoforge.event.ArtifactHooksNeoForge",
                 "stepsword.mahoutsukai.handlers.ServerHandler");
+        // LivingEntity.canBeAffected -> EventHooks.canMobEffectBeApplied
+        // (MobEffectEvent$Applicable): whether an effect may be applied to an entity,
+        // asked in that entity's own effect path. Audited from the All the Mods 11
+        // 0.17.0-beta bytecode with mod-internal callees (Undergarden, Auroral, Iron's
+        // Artifice and Jewelry, Occultism familiars, Reliquary, Twilight Forest, Witchery
+        // afflictions and infusions): each reads the entity, its tags, attachments and
+        // equipped items and the effect, and sets only the event's result; Reliquary's
+        // Witherless Rose also adds particles, a no-op on the server. ~33k serial-lane
+        // posts in 8 minutes of the 30-player ATM11 soak. Architectury's bridge, which
+        // forwards to arbitrary handlers, keeps the serial lane, like any other mod's.
+        audited(
+                "net.neoforged.neoforge.event.entity.living.MobEffectEvent$Applicable",
+                "quek.undergarden.event.UndergardenCommonEvents",
+                "com.breakinblocks.auroral.events.HearthwoodLogEventHandler",
+                "io.redspace.irons_artifice.events.ServerEvents",
+                "io.redspace.ironsjewelry.event.JewelryBonusEvents",
+                "com.klikli_dev.occultism.handlers.FamiliarEventHandler",
+                "reliquary.item.WitherlessRoseItem",
+                "twilightforest.events.ToolEvents",
+                "dev.sterner.witchery.feature.affliction.AfflictionEventHandler",
+                "dev.sterner.witchery.feature.affliction.vampire.VampireEventHandler",
+                "dev.sterner.witchery.feature.affliction.werewolf.WerewolfEventHandler",
+                "dev.sterner.witchery.feature.infusion.InfusionEventHandler");
         // Lionfishapi EntityMixin.fluidCollision: the entity standing on a fluid.
         audited(
                 "com.github.L_Ender.lionfishapi.server.event.StandOnFluidEvent",
