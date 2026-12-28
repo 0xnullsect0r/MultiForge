@@ -433,6 +433,39 @@ public final class EventTypeDomainMap {
                 "com.leclowndu93150.thaumaturge.content.taint.TaintToolEvents",
                 "com.leclowndu93150.thaumaturge.content.warding.WardEvents",
                 "dev.sterner.witchery.feature.affliction.werewolf.WerewolfEventHandler");
+        // ItemStack.getAttributeModifiers -> CommonHooks.computeModifiedAttributes
+        // (ItemAttributeModifierEvent): a query on one item stack, posted by whoever holds
+        // or uses it (an entity's equipment, its attack, its mining). Audited from the
+        // bytecode of the All the Mods 11 0.17.0-beta jars with their mod-internal callees:
+        // each reads the stack (components, tags), registry/config constants and
+        // read-only maps (Thaumaturge's TRIM_DISCOUNT_IDS is filled once in <clinit>),
+        // and writes only the event's modifier list. Apothic Attributes posts its own
+        // StackAttributeModifiersEvent from it, which is routed on its own. After BreakSpeed
+        // it was the top serial-lane event in a 30-player ATM11 soak (~103k hand-offs in
+        // ~8 minutes). Twilight Forest's TravellersGearEvents rewrites components of the
+        // stack itself and is not listed: it keeps the serial lane, like any other mod's.
+        audited(
+                "net.neoforged.neoforge.event.ItemAttributeModifierEvent",
+                "net.pedroksl.advanced_ae.events.AAEPlayerEvents",
+                "dev.shadowsoffire.apothic_attributes.impl.AttributeEvents",
+                "com.mrbysco.forcecraft.handler.infusion.DamageHandler",
+                "com.mrbysco.forcecraft.handler.infusion.SpeedHandler",
+                "com.blakebr0.mysticalagriculture.handler.TinkerableHandler",
+                "com.aetherteam.aetherii.item.AetherIIItems",
+                "com.aetherteam.aetherii.item.equipment.charms.CharmItem",
+                "com.aetherteam.aetherii.item.equipment.tools.abilities.ZaniteTool",
+                "com.aetherteam.aetherii.item.equipment.weapons.abilities.ZaniteWeapon",
+                "com.traverse.bhc.common.items.tools.ItemBladeOfVitality",
+                "io.redspace.ironslib.attribute.AttributeEventsHandler",
+                "com.direwolf20.justdirethings.common.events.PlayerEvents",
+                "stepsword.mahoutsukai.handlers.ServerHandler",
+                "stepsword.mahoutsukai.item.GrowSwordItem",
+                "stepsword.mahoutsukai.item.spells.secret.ripper.TheRipper",
+                "com.breakinblocks.neovitae.common.event.HellforgedEventHandler",
+                "com.breakinblocks.neovitae.common.sentient.SentientEventHandler",
+                "reliquary.item.MagicbaneItem",
+                "com.leclowndu93150.thaumaturge.registry.TTAttributes",
+                "dev.sterner.witchery.feature.hunter.armor.HunterUpgradeHandler");
         // Lionfishapi EntityMixin.fluidCollision: the entity standing on a fluid.
         audited(
                 "com.github.L_Ender.lionfishapi.server.event.StandOnFluidEvent",

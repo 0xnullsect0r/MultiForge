@@ -113,6 +113,10 @@ class EventTypeDomainMapTest {
                         .doesNotContain("appeng.hooks.SkyStoneBreakSpeed"));
         assertThat(EventTypeDomainMap.entryFor("net.neoforged.neoforge.event.entity.player.PlayerEvent$BreakSpeed"))
                 .isEmpty();
+        assertThat(EventTypeDomainMap.auditedListeners("net.neoforged.neoforge.event.ItemAttributeModifierEvent"))
+                .hasValueSatisfying(listeners -> assertThat(listeners)
+                        .contains("dev.shadowsoffire.apothic_attributes.impl.AttributeEvents")
+                        .doesNotContain("twilightforest.events.TravellersGearEvents"));
     }
 
     @Test
