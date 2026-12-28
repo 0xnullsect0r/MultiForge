@@ -321,6 +321,8 @@ public final class SwarmBench {
                 return false;
             }
 
+            // Before placement: the bots' areas must be partitioned at this size.
+            setRegionSize(runner, extra);
             runner.rcon().command("gamemode creative @a");
             runner.rcon().command("give @a minecraft:dirt 64");
             if (spread > 0) {

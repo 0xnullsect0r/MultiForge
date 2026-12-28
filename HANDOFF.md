@@ -1,4 +1,4 @@
-# Handoff: where MultiForge stands (2026-12-11, updated after v1.14.2 and alpha.7)
+# Handoff: where MultiForge stands (2026-12-27, updated after #204/#205)
 
 Written for the next agent (Jarvis / Claude Code). Rebuilt from the ZCode "MultiForge" session
 (last run 2026-12-08) and ZCode's project notes. ZCode ran on GLM; from here on work happens in
@@ -8,7 +8,7 @@ Claude Code. House rules are in CLAUDE.md, CONTRIBUTING.md and RELEASING.md; thi
 | Line | Branch | Tags | Latest |
 |---|---|---|---|
 | Minecraft 1.21.1 (ATM10) | `develop` → `main` (PRs, required checks on `main`) | `v1.X.Y` | **v1.14.2** (2026-12-11, NeoForge 21.1.268) |
-| Minecraft 26.1.2 (ATM11) | `port/26.1.2` (worktree `~/MultiForge-port`) | `mc26.1.2-v2.X.Y-alpha.N` | **mc26.1.2-v2.0.0-alpha.7** (2026-12-11, prerelease) |
+| Minecraft 26.1.2 (ATM11) | `port/26.1.2` (worktree `~/MultiForge-port`) | `mc26.1.2-v2.X.Y-alpha.N` | **mc26.1.2-v2.0.0-alpha.8** (2026-12-13, prerelease) |
 
 The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches built on it) into
 `develop`/`main`.** Fixes move between the lines as backports.
@@ -273,6 +273,89 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   cps). ATM10 with **walking** bots (all earlier soaks used `walk=false`) is worldgen-bound: 16
   bots walking into fresh terrain need ~56 chunks/s; v1.14.1 managed 5.2 TPS there. Results in
   `~/mf-results/walk-*`, `gen-*`, `track-*`, `pelican/`.
+
+## Conquest Reforged, v1.14.3 and alpha.8 (2026-12-12/13)
+- **Bug (from the Conquest agent, `~/Projects/conquest-server/MULTIFORGE-FEEDBACK.md`):** Radium 0.13.1's
+  `util.entity_movement_tracking` mixin crashed Conquest Reforged on v1.14.2 at the first entity load
+  ("Critical injection failure: LVT ... onMove"). The 05 patch declared `mf$found` before Vanilla's
+  `entitysection`, so the slot the mixin captures held a boolean.
+- **#191:** `checkMixinTargets` now also compares Vanilla local slots (pristine compiled with `-g`, by
+  name and type, parameters skipped). It found 40 locals in 13 methods on 1.21.1; all fixed, none
+  allow-listed. Techniques are in `multiforge-patches/README.md`: scope `mf$` locals in a `{ }` block,
+  declare the Vanilla local before a `synchronized`, reuse a Vanilla local, or use a field.
+  `ServerLevel.tick`'s block/fluid drain is inline again (`mfTickBlockFluidTicksAll` removed).
+  `scripts/mf-patches.py fixup` stages whole files; splitting a file's hunks across groups took a
+  helper (`/tmp/mfsplit/split.py`, blame-based, not kept).
+- Verified: v1.14.2 reproduces the crash locally with Conquest's exact Radium jar; the fix runs clean.
+  The full Conquest server mod set (pack 1.7.0; jars in `~/mf-packs/conquest-test`, MedievalArmsCR
+  copied from Pelican) boots on v1.14.3 with every Radium mixin on except the stock-too
+  `moving_block_shapes`. **Released v1.14.3** (#192 bump). #196 adds Conquest Reforged to
+  `docs/compatibility.md` §2.
+- **Distant Horizons pregen (feedback item 3), local A/B** (`~/mf-packs/dh-test`, DH 3.4.0, idle
+  server, `dh pregen start minecraft:overworld 0 0 160`): stock ~430 chunks/s, MultiForge ~345, both
+  finish, 0 "has expired", 0 violations. The Pelican stall (0-1 cps, expired sections) did not
+  reproduce. It happened there with Chunky and a flying player at the same time on 8 vCPUs, which
+  points at load rather than a MultiForge deadlock. It's unconfirmed until the Pelican case is A/B'd on
+  stock.
+- **26.1 (done by a parallel builder session):** #193 ports the gate (27 locals in 13 methods,
+  including 26.1-only `EnvironmentAttributeSystem$ValueSampler.getDimensionValue`). Lithium 0.24.7
+  for 26.1 reads a field in `onMove`, so 26.1 wasn't hit that way. #195: the modpack egg adds
+  `-Xmx12G` when panel memory is 0. MaxRAMPercentage had sized the heap from the Proxmox host: the
+  Pelican ATM11 JVM had MaxHeapSize 432 GB and had committed 69 GB in a 68 GB LXC. The live server
+  now has panel memory 32768 (DB backups in `pelican:/root/backups`, Wings resynced).
+  **Released mc26.1.2-v2.0.0-alpha.8** (#194, tag on `port/26.1.2` 9c6bf3be; release-candidate
+  nightly green). Pelican updated alpha.7 → alpha.8 with the release updater (panel
+  `MULTIFORGE_VERSION` = 2.0.0-alpha.8): Done in 350 s, no injection failures, answers at
+  `atm11.nullsect0r.dev`.
+- Two builder sessions ran at once on this repo (Aetheris started both); they split by release line
+  over SendMessage. Check `ListAgents` before starting.
+
+## Null-pos ticker fix and first ATM11 cross-region attempt (2026-12-26/27)
+- **#202** (outside contributor, reviewed as untrusted): Lithium's sleeping block-entity ticker returns
+  null from `getPos()`; `VanillaTickingBlockEntityAdapter.shouldTick()` passed it to
+  `shouldTickBlocksAt` → NPE in the region tick. Merged with a GameTest
+  (`tickerWithNullPosDoesNotTick`) as **#204** (develop 79eb9d85) and backported as **#205**
+  (`port/26.1.2` 9ea9e44a). CI green on both heads; unreleased on both lines.
+- **ATM11 cross-region swarm, attempt 1** (`~/mf-tools/xregion-atm11.sh`, alpha.8 release installer,
+  ATM11 0.17.0-beta, 16 walking bots, spread 1024, `-PregionSize=4` (invalid), mobs 40, churn 1 s, `-Xmx14G`):
+  **did not exercise cross-region paths**: one region of 46 16×16-chunk sections ticked on the server
+  thread. `-PregionSize=4` is below the minimum (8 chunks, `MultiForgeConfig.MIN_REGION_SIZE_SHIFT`;
+  the command rejects it by design), so the default size stayed, and walking bots on 1024-block rings merged. From 12:21 the server stalled
+  for minutes (hang reports cycle through Epitaphs' `scheduleBackup` NBT save, ticker routing, Ice and
+  Fire AI; old gen 91% of 14 GB), so RCON timed out. 3,072 placements / 3,057 breaks, 16/16 connected,
+  0 ownership violations logged. Also seen: a >10 s one-time `ThreadAffinityScanner` scan of a signed
+  jar on the server thread at the first `RightClickBlock` post. Next: `-Pwalk=false`, spread ≥ 2048,
+  `-Xmx20G`, `-PregionSize=8` at the smallest.
+- **Attempts 2 and 3** (2026-12-27; stationary bots, spread 2048, `-PregionSize=8`, `-Xmx20G`): neither reached
+  the measuring phase. Attempt 2 lost the server during bot placement: a `/tp` into fresh terrain held the
+  server thread > 240 s (sync worldgen, stock too; see #141). Attempt 3 (`-PrconTimeout=600`) was killed
+  by **systemd-oomd** at 13:00 after 16/16 bots joined. Aetheris runs Gradle jobs in
+  `aetheris-lane-gradle.slice`, with `memory.high` 12 GiB and `memory.max` 16 GiB (the lane slice: 31/37 GiB).
+  A 20 GB ATM11 heap cannot fit there, and attempt 1's 14 GB heap sat past `memory.high`. Reclaim
+  throttling explains its minutes-long stalls better than MultiForge does. **ATM11 swarms need a
+  larger lane, or need to run outside the Aetheris gradle slice (Ari's call).** Placement also needs
+  `-PrconTimeout=600` at spread 2048, or a pregenerated world. Still unanswered: whether ≥ 2 regions form
+  on ATM11 and what the cross-region probes (`*:cross-region`, `chunk.promotion.deferred`) show.
+- **Attempts 4-6, under the 16 GiB cap** (2026-12-27, `-Xmx12G`, view 4, walking bots, mobs 20, churn 1 s,
+  3 min). Attempt 4 (6 bots, spread 400) gave one region. **Bench bug:** `SwarmBench` applied `-PregionSize`
+  only in armor-stand mode, so every bot swarm before this one ran with 16-chunk sections (fixed: #208
+  develop, #209 port). Attempt 5 (same, with the fix): 8-chunk sections, still one region at spread 400.
+  **Attempt 6 (4 bots, spread 1500): 4 regions ticking on workers** (17,946 worker region ticks), 20.0 TPS,
+  5.7 ms mean / 10.7 ms p99, RSS peak 9.3 GB, 0 ownership violations, 0 limbo, 0 overruns, clean stop.
+  Deferred cross-thread paths ran: `waypoint.deferred` 4,204, `entity.visibility.deferred` 388,
+  `chunk.promotion.deferred` 9, serial-lane hand-offs 23,181. **Not yet exercised: direct cross-region
+  mutations** (`reroutes` 0, no `*:cross-region` probe): the regions stayed far apart. Next is spread
+  ~700-1000 with walking bots, so regions border each other and split and merge. No pregenerated world was
+  needed at view 4, and the swarm task can't load one anyway (`-PworldSource` is console-only). The
+  bench task exits 1 even on a clean run (`runBots` returns `minConnected == players && runner.isAlive()`).
+  Unexplained, but the JSON is complete.
+- **Attempt 7** (4 bots, spread 800): **2 neighbouring regions on workers** (39 + 11 sections, splitting
+  and merging as the bots walked), but no JSON or probes. `gh pr merge --delete-branch` for #209 deleted
+  the `~/MultiForge-port` worktree (the branch was checked out there) while the run used it, and the
+  bench died at the end with `NoClassDefFoundError`. The worktree was re-added at `port/26.1.2`.
+  Everything committed was on origin. Lost: ignored build output only (no btrfs snapshots); the remains
+  are in `~/MultiForge-port.leftover-20261227`. **Don't use `--delete-branch` for a branch checked out
+  in a worktree.** Rerun attempt 7 to read the `*:cross-region` probes.
 
 ## Open work (in rough priority)
 1. **In-game check** on the live ATM10 server (needs a player): Pollen Sieve into an Advanced
