@@ -117,6 +117,10 @@ class EventTypeDomainMapTest {
                 .hasValueSatisfying(listeners -> assertThat(listeners)
                         .contains("dev.shadowsoffire.apothic_attributes.impl.AttributeEvents")
                         .doesNotContain("twilightforest.events.TravellersGearEvents"));
+        assertThat(EventTypeDomainMap.auditedListeners(
+                        "net.neoforged.neoforge.event.entity.player.PlayerEvent$HarvestCheck"))
+                .hasValueSatisfying(
+                        listeners -> assertThat(listeners).contains("artifacts.neoforge.event.ArtifactHooksNeoForge"));
     }
 
     @Test

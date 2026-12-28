@@ -466,6 +466,21 @@ public final class EventTypeDomainMap {
                 "reliquary.item.MagicbaneItem",
                 "com.leclowndu93150.thaumaturge.registry.TTAttributes",
                 "dev.sterner.witchery.feature.hunter.armor.HunterUpgradeHandler");
+        // Player.hasCorrectToolForDrops -> EventHooks.doPlayerHarvestCheck
+        // (PlayerEvent$HarvestCheck): whether the digging player's tool can harvest the
+        // block in front of them, asked with BreakSpeed. Audited from the All the Mods 11
+        // 0.17.0-beta bytecode with mod-internal callees: Apotheosis' Omnetic affix/gem
+        // (the BreakSpeed path above), Allthemodium's ore check, Artifacts' digging claws
+        // (a ComponentQuery on the player, as in its audited fluid-collision listener) and
+        // Mahoutsukai's strengthening (a new stack for the tier test) read the player, the
+        // held item and the block state and write only the event. ~28k serial-lane posts
+        // in 8 minutes of the 30-player ATM11 soak. Other mods' listeners keep the lane.
+        audited(
+                "net.neoforged.neoforge.event.entity.player.PlayerEvent$HarvestCheck",
+                "dev.shadowsoffire.apotheosis.AdventureEvents",
+                "net.allthemods.allthemodium.core.event.ATMEventListener$Common",
+                "artifacts.neoforge.event.ArtifactHooksNeoForge",
+                "stepsword.mahoutsukai.handlers.ServerHandler");
         // Lionfishapi EntityMixin.fluidCollision: the entity standing on a fluid.
         audited(
                 "com.github.L_Ender.lionfishapi.server.event.StandOnFluidEvent",
