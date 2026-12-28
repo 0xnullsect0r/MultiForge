@@ -104,6 +104,15 @@ class EventTypeDomainMapTest {
                 .isEmpty();
         assertThat(EventTypeDomainMap.deferredEntry("tv.soaryn.xycraft.core.event.ItemEntityTickEvent"))
                 .isTrue();
+        assertThat(EventTypeDomainMap.auditedListeners(
+                        "net.neoforged.neoforge.event.entity.player.PlayerEvent$BreakSpeed"))
+                .hasValueSatisfying(listeners -> assertThat(listeners)
+                        .contains(
+                                "net.silentchaos512.gear.event.GearEvents",
+                                "stepsword.mahoutsukai.handlers.ServerHandler")
+                        .doesNotContain("appeng.hooks.SkyStoneBreakSpeed"));
+        assertThat(EventTypeDomainMap.entryFor("net.neoforged.neoforge.event.entity.player.PlayerEvent$BreakSpeed"))
+                .isEmpty();
     }
 
     @Test

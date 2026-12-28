@@ -402,6 +402,37 @@ public final class EventTypeDomainMap {
                 "top.theillusivec4.curios.common.CuriosCommonEvents",
                 "top.theillusivec4.curios.common.event.CuriosEventHandler",
                 "me.desht.pneumaticcraft.common.event.MiscEventHandler");
+        // Player.getDestroySpeed -> EventHooks.getBreakSpeed (PlayerEvent$BreakSpeed): fired
+        // every tick a player digs, for the block in front of them (the player's own
+        // region). Audited listener by listener from the bytecode of the All the Mods 11
+        // 0.17.0-beta jars, with their mod-internal callees: each reads the player, their
+        // held item (its data components) and the block state, and writes only the event.
+        // Mahoutsukai's StrengtheningSpellEffect may clear an expired component on the
+        // player's own held stack; Apotheosis' Omnetic affix/gem fills Placebo's per-stack
+        // cache of that same stack. None writes a static field or a shared collection, or
+        // calls a world mutator. It was the top serial-lane event in a 30-player ATM11
+        // soak (474,800 hand-offs in ~20 minutes). AE2's SkyStoneBreakSpeed is registered
+        // from AppEngBase and is not listed: it keeps the serial lane, like any other mod's.
+        audited(
+                "net.neoforged.neoforge.event.entity.player.PlayerEvent$BreakSpeed",
+                "net.pedroksl.advanced_ae.events.AAEPlayerEvents",
+                "dev.shadowsoffire.apotheosis.AdventureEvents",
+                "dev.shadowsoffire.apothic_enchanting.ApothEnchEvents",
+                "quek.undergarden.event.UndergardenCommonEvents",
+                "quek.undergarden.event.UndergardenToolEvents",
+                "net.allthemods.allthemodium.core.event.ATMEventListener$Common",
+                "com.titammods.hephaestus_tools.event.MasteryEvents",
+                "com.titammods.hephaestus_tools.event.ToolTraitEvents",
+                "io.redspace.ironslib.attribute.AttributeEventsHandler",
+                "com.direwolf20.justdirethings.common.events.PlayerEvents",
+                "stepsword.mahoutsukai.handlers.ServerHandler",
+                "me.desht.modularrouters.event.MiscEventHandler",
+                "com.klikli_dev.occultism.handlers.FamiliarEventHandler",
+                "net.silentchaos512.gear.event.GearEvents",
+                "com.leclowndu93150.thaumaturge.content.equipment.hover.HoverEvents",
+                "com.leclowndu93150.thaumaturge.content.taint.TaintToolEvents",
+                "com.leclowndu93150.thaumaturge.content.warding.WardEvents",
+                "dev.sterner.witchery.feature.affliction.werewolf.WerewolfEventHandler");
         // Lionfishapi EntityMixin.fluidCollision: the entity standing on a fluid.
         audited(
                 "com.github.L_Ender.lionfishapi.server.event.StandOnFluidEvent",
