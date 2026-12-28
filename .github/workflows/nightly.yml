@@ -58,7 +58,18 @@ jobs:
           ./gradlew --no-configuration-cache --stacktrace :neoforge:installerJar
 
       - name: Vanilla-parity gate
+        id: parity
         run: ./gradlew :multiforge-bench:determinism -Pworkers=1,4 --no-daemon --stacktrace
+
+      - name: Upload the parity-gate worlds
+        # The seed world is generated afresh every run, so a failing run's worlds are
+        # the only way to see what differed (TerrainHash only names the chunks).
+        if: always() && steps.parity.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: parity-worlds-${{ github.sha }}
+          path: multiforge-bench/build/determinism/
+          retention-days: 14
 
       - name: Phase X scenarios
         if: always()
