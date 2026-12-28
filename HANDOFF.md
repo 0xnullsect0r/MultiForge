@@ -452,18 +452,51 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   Note: installing with the NeoForge installer into an egg volume leaves the root `unix_args.txt`
   symlink on the old version; repoint it (the release updater does this itself).
 
-## Open work (in rough priority)
-1. **In-game check** on the live ATM10 server (needs a player): Pollen Sieve into an Advanced
-   Beehive, and Mekanism multiblocks forming and running. Moving the live server to ATM10 8.7 on
-   v1.14.0 (Ari's call; same recipe as below, pack files from `~/mf-packs/atm10-8.7`).
-   `multiforge-update.sh` is byte-identical in v1.12.9 and v1.13.0 (sha256 `6b223ccf…0e353`).
-2. ATM11 on Pelican is on alpha.7 with pack 0.17 (see above); a real-player playtest is next.
-   Next ATM11 work: a swarm wide enough to form several regions (spread ≥ 2048, maybe
-   `-PregionSize`) to hunt cross-region bugs; ATM11 0.16.0-beta's 305 mods include AE2, RS,
-   Integrated Dynamics, XNet, Pipez, LaserIO, SFM, Powah (no Mekanism yet).
-3. Next candidates noted by ZCode, not started: Phase 1 group-by-group patch port onto the 26.1
-   tree; outer Gradle 9 / Spotless 8 (held on purpose); long soaks; the ATM10 serial-lane hot
-   spots above.
+## Open work (updated 2026-12-28)
+
+### Done since the list was written (agent items)
+- **ATM11 wide-swarm cross-region hunt on Pelican:** alpha.10, 40 GB scratch copy, 30 walking/building bots in
+  6 clusters on a 500-block ring (`/root/mf-scratch/run-bots.sh`, placement as in the readiness section):
+  4 neighbouring regions on workers merged to 2 as bots walked, 6.0 TPS over 10 min (p99 301 ms),
+  **0 ownership violations, 0 limbo, 0 exceptions, 0 disconnects**, 3 region overruns (508-760 ms), clean
+  save. Logged: about 56 deferred chunk-ticket warnings from Thaumaturge `WardHandler.isWarded` (reached
+  from its BreakSpeed listener, audited in #217), which reads the dug block's chunk with `Level.getChunk`.
+  The deferral is MultiForge's designed path; the chunk is the digging player's own, but the #217 audit
+  missed that read. Still no direct cross-region write (`*:cross-region` probes 0): bots walk between
+  regions but don't write into another region's chunks.
+- **Parity-gate rare divergence:** 20 more local runs on fresh seed worlds with the alpha.10 release
+  installer at 1 and 4 workers (40 comparisons, `~/mf-tools/parity-loop.sh`): all PASS. Not reproduced;
+  the nightly now uploads `parity-worlds-<sha>` when the gate fails (#226/#227), which is the next step if
+  it recurs. Treated as closed until then.
+- **Phase 1 group-by-group patch port onto 26.1:** done. `port/26.1.2`'s `multiforge-patches/README.md`
+  says "every group ported", and all 9 groups are populated (01:6, 02:19, 04:3, 05:56, 06:3, 08:6, 09:1
+  patches; 03/07 empty on both lines), with the 1.21.1 set kept as `spec-1.21.1/`.
+
+### Open agent work
+1. **ATM11 1.0.0 is out** (CurseForge file 10472650, seen by the watcher on 2026-12-28); every test so far
+   used 0.17.0-beta. Check its NeoForge version (a fork rebase if it is past 26.1.2.130), boot it, rerun
+   the Pelican 30-bot protocol.
+2. Release #224 (MobEffectEvent$Applicable) in the next 26.1 prerelease.
+3. ATM11 tick rate: the rest of the serial lane needs a cheaper hand-off (batching), which changes the
+   barrier tick model and needs Ari's OK (CLAUDE.md), see OWNER-ONLY.
+4. Held on purpose, not started: outer Gradle 9 / Spotless 8; the ATM10 serial-lane hot spots above.
+
+### OWNER-ONLY (needs Ari)
+- **In-game check on the live ATM10 server** (needs a player): Pollen Sieve into an Advanced Beehive;
+  Mekanism multiblocks forming and running. Agents never touch LXC 60622.
+- **Moving the live ATM10 server to ATM10 8.7 on v1.14.4** (Ari's call; recipe under Deployments, pack
+  files in `~/mf-packs/atm10-8.7`). The live server is still ATM10 8.6 on v1.13.1.
+- **More cores for LXC 60627** (Pelican, 8 cores; it is not on `proxmox-host`): 30 spread players reach
+  8.6 TPS at best on 8 cores.
+- **Approve or reject the batched serial-lane hand-off design** (changes the barrier tick model).
+- **Opening ATM11 (atm11.nullsect0r.dev) to the community** after a real-player playtest; MOTD and server
+  icon.
+
+### Watcher
+`~/Projects/multiforge-watch` (systemd user timer `multiforge-watch.timer`, every 2 h): diffs open PRs,
+the latest nightly on main and port/26.1.2, and the newest ATM11 file on CurseForge; logs changes to
+`~/.local/state/multiforge-watch/watch.log` and sends a desktop notification. Stop with
+`systemctl --user disable --now multiforge-watch.timer`.
 
 ## Deployments
 - **Live ATM10** (production, players): Crafty 4.10.8 server "ATM 10"
