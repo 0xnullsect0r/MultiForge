@@ -398,10 +398,13 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   19 classes (AdvancedAE, Apotheosis, ApothicEnchanting, Undergarden ×2, Allthemodium, Hephaestus ×2,
   Iron's Lib, JustDireThings, Mahoutsukai, Modular Routers, Occultism, Silent Gear, Thaumaturge ×2, Witchery)
   write no field or static and call no collection/world mutator *in their own body* (`javap` scan). Their
-  callees (1-42 per handler) are not audited yet. Next: audit the callees, then
-  `EventTypeDomainMap.registerAudited(BreakSpeed, REGION, …)` for the safe classes on the port, plus a
-  GameTest and an ATM11 rerun. AE2's `SkyStoneBreakSpeed` registers through `AppEngBase` (not scanned).
-  Then do the same for HarvestCheck and ItemAttributeModifierEvent.
+  callees were then audited (Apotheosis Omnetic affix/gem → `OmneticUtil`, Placebo per-stack cache;
+  Mahoutsukai `StrengtheningSpellEffect`, which may clear a component on the player's own held stack).
+  **#217 (port, da784165): the 19 classes run BreakSpeed on the region**; AE2's `SkyStoneBreakSpeed` keeps
+  the lane. Unreleased. Next: an installer with #217 (alpha.10 or a local fork build; the port worktree's
+  fork workspace is gone, so run `setup` again), then rerun the Pelican 30-bot soak
+  (`/root/mf-scratch/run-bots.sh`, swap the scratch server's installer) and compare with 7.0 TPS spread /
+  3.9 clustered. Then do HarvestCheck and ItemAttributeModifierEvent the same way.
 
 ## Open work (in rough priority)
 1. **In-game check** on the live ATM10 server (needs a player): Pollen Sieve into an Advanced
