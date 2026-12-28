@@ -405,6 +405,15 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   fork workspace is gone, so run `setup` again), then rerun the Pelican 30-bot soak
   (`/root/mf-scratch/run-bots.sh`, swap the scratch server's installer) and compare with 7.0 TPS spread /
   3.9 clustered. Then do HarvestCheck and ItemAttributeModifierEvent the same way.
+- **#217 measured on Pelican** (local fork build `~/mf-tools/port-installer.sh`, installed into the same
+  scratch world, same 30-bot protocol, 40G): BreakSpeed serial posts ~474.8k/20 min → 20.4k/~8 min
+  (≈ −90%), but serial-lane hand-offs stayed ~99k, now led by `ItemAttributeModifierEvent` (103k),
+  `LivingEquipmentChangeEvent` 36k, `PlayLevelSoundEvent$AtPosition` 33k, `LivingEntityUseItemEvent$Tick`
+  31k. Clustered 3.57 TPS (217 ms) vs 3.9 before: no gain; spread 7.59 TPS (99 ms, p99 141) vs 7.04: +8%.
+  Clean stop, 0 violations, 0 disconnects. One event at a time is not enough; the serial lane's total
+  volume is what costs. Next is ItemAttributeModifierEvent (posted per stack per attribute query).
+  Note: installing with the NeoForge installer into an egg volume leaves the root `unix_args.txt`
+  symlink on the old version; repoint it (the release updater does this itself).
 
 ## Open work (in rough priority)
 1. **In-game check** on the live ATM10 server (needs a player): Pollen Sieve into an Advanced
