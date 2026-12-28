@@ -1,5 +1,43 @@
 # CHANGELOG
 
+## mc26.1.2-v2.0.0-alpha.11 — Minecraft 26.1.2
+
+**Still alpha. Not for important worlds.** Use it only on a world you can lose.
+Loading a 1.21.1 world in 26.1.2 upgrades it permanently. Needs Java 25 and a
+pinned release (`MF_VERSION=mc26.1.2-v2.0.0-alpha.11`): `latest` stays on the
+1.21.1 line, and this prerelease is never offered to 1.21.1 servers.
+
+Install into a new, empty server directory:
+
+```
+curl -fsSL https://github.com/0xnullsect0r/MultiForge/releases/download/mc26.1.2-v2.0.0-alpha.11/multiforge-update.sh | MF_VERSION=mc26.1.2-v2.0.0-alpha.11 JAVA_HOME=/path/to/jdk-25 sh
+```
+
+### What changed since alpha.10
+
+- **Fewer region waits when effects are applied.** The "can this effect be
+  applied" check (`MobEffectEvent$Applicable`) no longer hands off to the
+  server thread for the mods whose listeners were audited as region-safe:
+  Undergarden, Auroral, Iron's Artifice and Jewelry, Occultism, Reliquary,
+  Twilight Forest and Witchery (#224). Other mods' listeners still run on the
+  server thread.
+- **The nightly keeps the worlds of a failed vanilla-parity run** as an
+  artifact, so a rare divergence can be diagnosed (#226).
+
+### What has been tested
+
+- All required GameTests pass, with every region on a worker, in hybrid and
+  in strict mode.
+- All the Mods 11 **1.0.0** (NeoForge 26.1.2.130) boots with no mixin
+  injection failure on alpha.10 and runs at 20 TPS with 4 regions on workers;
+  on an 8-core Pelican server with a 40 GB heap and 30 walking, building bots:
+  no crash, no disconnects, no ownership violations, clean save.
+
+### What has not been tested
+
+- Real players on any modpack, and worlds with real history.
+- Upgrading a world from 1.21.1. Do not do this with an alpha.
+
 ## mc26.1.2-v2.0.0-alpha.10 — Minecraft 26.1.2
 
 **Still alpha. Not for important worlds.** Use it only on a world you can lose.
