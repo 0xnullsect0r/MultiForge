@@ -412,6 +412,13 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   31k. Clustered 3.57 TPS (217 ms) vs 3.9 before: no gain; spread 7.59 TPS (99 ms, p99 141) vs 7.04: +8%.
   Clean stop, 0 violations, 0 disconnects. One event at a time is not enough; the serial lane's total
   volume is what costs. Next is ItemAttributeModifierEvent (posted per stack per attribute query).
+- **#220 (port, a5534503): 20 audited `ItemAttributeModifierEvent` listener classes run on the region**
+  (Twilight Forest's TravellersGearEvents, which rewrites the stack's components, stays serial). Measured
+  with #217 + #220 (same protocol): **spread 8.61 TPS (90 ms mean, p99 130)** vs 7.04 baseline / 7.59
+  #217 alone, ≈ +22%; **clustered 4.10 TPS** vs 3.9. 0 disconnects, 0 violations, clean stop. Serial
+  list now: `LivingEquipmentChangeEvent` 67k, `PlayLevelSoundEvent$AtPosition` 50k, BreakSpeed 35k
+  (unaudited listeners left), `EntityJoinLevelEvent` 33k, `FinalizeSpawnEvent` 33k,
+  `MobEffectEvent$Applicable` 33k, `HarvestCheck` 28k. Both are unreleased (next: alpha.10).
   Note: installing with the NeoForge installer into an egg volume leaves the root `unix_args.txt`
   symlink on the old version; repoint it (the release updater does this itself).
 
