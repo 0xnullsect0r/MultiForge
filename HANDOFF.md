@@ -418,7 +418,27 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   #217 alone, ≈ +22%; **clustered 4.10 TPS** vs 3.9. 0 disconnects, 0 violations, clean stop. Serial
   list now: `LivingEquipmentChangeEvent` 67k, `PlayLevelSoundEvent$AtPosition` 50k, BreakSpeed 35k
   (unaudited listeners left), `EntityJoinLevelEvent` 33k, `FinalizeSpawnEvent` 33k,
-  `MobEffectEvent$Applicable` 33k, `HarvestCheck` 28k. Both are unreleased (next: alpha.10).
+  `MobEffectEvent$Applicable` 33k, `HarvestCheck` 28k.
+- **#222 (HarvestCheck) and #224 (`MobEffectEvent$Applicable`, 11 classes; Architectury's bridge stays
+  serial)** audited and merged on the port. **Not movable as is:** `LivingEquipmentChangeEvent`
+  (Architectury, Tesseract and Oritech forward to arbitrary handlers; Apotheosis fires advancement
+  triggers; Twilight Forest sends packets) and `PlayLevelSoundEvent$AtPosition` (Utilitarian's sound
+  muffler returns early unless `MinecraftServer.isSameThread()`, so on a region it would silently stop
+  muffling, the Relics pattern). Reusable scan: `~/mf-tools/audit-listeners.sh <mods dir> <event>`.
+- **Released mc26.1.2-v2.0.0-alpha.10** (#223 bump, tag on `port/26.1.2` 7683ec64; release run
+  52225821313 green, 12 assets, prerelease, `latest` still v1.14.4) with #217, #220, #222. #224 is merged
+  after the tag and unreleased. **Pelican ATM11 updated alpha.8 → alpha.10** with the release's
+  `multiforge-update.sh` (checksum OK, `unix_args.txt` repointed, backup in `.multiforge-backup/`, panel
+  `MULTIFORGE_VERSION` = 2.0.0-alpha.10, DB backup `/root/backups/pelican-db-*-pre-alpha10.sqlite`): boots
+  to `Done`, 0 injection failures. Still not open to the community.
+- **Parity gate, rare divergence (open):** the alpha.10 branch nightly failed once with 1 chunk
+  (overworld -45,-50) differing from stock, with the same digest at 1 and 4 workers (deterministic for that
+  seed world). The rerun passed and 16/16 local runs on fresh seed worlds passed
+  (`~/mf-tools/parity-loop.sh`). The stock seed world is regenerated every run (its digest differs every
+  night), so the failing world is gone; the nightly artifact holds logs only. Probably pre-existing and rare
+  (the events changed in alpha.10 cannot fire in the gate's player-free world). Next: make the gate keep
+  and upload the two worlds of a failing run (or print `WorldDiff` per category) so the next one can be
+  diagnosed.
   Note: installing with the NeoForge installer into an egg volume leaves the root `unix_args.txt`
   symlink on the old version; repoint it (the release updater does this itself).
 
@@ -445,7 +465,7 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   `grep multiforge run.sh`, start through the panel (about 85 s to `Done`; a normal boot logs
   about 129 pre-existing ERROR lines from the pack).
 - **ATM11** on the Pelican panel (LXC 60627, panel + wings), server `c6266a6a`, egg
-  "MultiForge Modpack (26.1)", MultiForge 2.0.0-alpha.7, pack ServerFiles-0.17.0-beta. Players
+  "MultiForge Modpack (26.1)", MultiForge 2.0.0-alpha.10 (since 2026-12-28), pack ServerFiles-0.17.0-beta. Players
   join `atm11.nullsect0r.dev` through mc-router on the Proxy VM 60604
   (`/root/mc-router/routes-config.json`, not hot-reloaded: `docker restart mc-router`). Still open:
   a real-player playtest, MOTD and server icon.
