@@ -390,6 +390,19 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   on 1.21.1), stock A/B at 30 bots for a baseline, more cores for the LXC if the host has them, a staggered
   join or proxy-side login queue, and pregenerating to the world border.
 
+- **Serial-lane hot list from the Pelican 30-bot soak** (probe dump at the end of
+  `pelican:/root/mf-scratch/atm11/server.out`): `PlayerEvent$BreakSpeed` 474,800, `ItemAttributeModifierEvent`
+  151,720, `PlayerEvent$HarvestCheck` 75,968, `LivingEquipmentChangeEvent` 53,677,
+  `PlayLevelSoundEvent$AtPosition` 50,011; by mod: utilitarian 82k, thaumaturge 76k, silentgear 58k,
+  mahoutsukai 55k, neovitae 54k, apotheosis 51k, witchery 50k. **BreakSpeed triage:** the pack's 21 handlers in
+  19 classes (AdvancedAE, Apotheosis, ApothicEnchanting, Undergarden ×2, Allthemodium, Hephaestus ×2,
+  Iron's Lib, JustDireThings, Mahoutsukai, Modular Routers, Occultism, Silent Gear, Thaumaturge ×2, Witchery)
+  write no field or static and call no collection/world mutator *in their own body* (`javap` scan). Their
+  callees (1-42 per handler) are not audited yet. Next: audit the callees, then
+  `EventTypeDomainMap.registerAudited(BreakSpeed, REGION, …)` for the safe classes on the port, plus a
+  GameTest and an ATM11 rerun. AE2's `SkyStoneBreakSpeed` registers through `AppEngBase` (not scanned).
+  Then do the same for HarvestCheck and ItemAttributeModifierEvent.
+
 ## Open work (in rough priority)
 1. **In-game check** on the live ATM10 server (needs a player): Pollen Sieve into an Advanced
    Beehive, and Mekanism multiblocks forming and running. Moving the live server to ATM10 8.7 on
