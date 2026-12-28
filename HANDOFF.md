@@ -473,9 +473,17 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   patches; 03/07 empty on both lines), with the 1.21.1 set kept as `spec-1.21.1/`.
 
 ### Open agent work
-1. **ATM11 1.0.0 is out** (CurseForge file 10472650, seen by the watcher on 2026-12-28); every test so far
-   used 0.17.0-beta. Check its NeoForge version (a fork rebase if it is past 26.1.2.130), boot it, rerun
-   the Pelican 30-bot protocol.
+1. **ATM11 1.0.0 (done 2026-12-28):** NeoForge 26.1.2.130 like 0.17 (no fork rebase), 324 client / 310
+   server mods; vs 0.17.0-beta only SpiderOverhaul, FancyMenu, LibTooltips and Starcatcher changed version.
+   Server files `https://mediafilez.forgecdn.net/files/10472/847/ServerFiles-1.0.0.zip` (sha256
+   `b14dd330…f7e83a`), unpacked at `~/mf-packs/atm11-1.0.0`. Local check on the alpha.10 release
+   installer (`PACK=… ~/mf-tools/xregion-svc.sh`, 4 walking bots, spread 1500, 12G): boots, 0 injection
+   failures, 4 regions on workers, 20.0 TPS (5.8 ms mean, p99 11.2), 0 violations, 0 overruns, clean stop.
+   **Pelican moved to pack 1.0.0** (alpha.10, existing world): volume backup
+   `/root/backups/atm11-volume-pre-1.0.0-20261228-1853.tar.gz`, panel DB backup `*-pre-atm11-1.0.0.sqlite`,
+   0.17 pack mods replaced by 1.0.0's, Chunky kept, config/kubegroovy/defaultconfigs/local overlaid, panel
+   `PACK_URL`/`PACK_SHA256` set to 1.0.0. Boots to `Done`, 0 injection failures, 24 ERROR lines (pack noise,
+   as before). Next: the Pelican 30-bot protocol on 1.0.0.
 2. Release #224 (MobEffectEvent$Applicable) in the next 26.1 prerelease.
 3. ATM11 tick rate: the rest of the serial lane needs a cheaper hand-off (batching), which changes the
    barrier tick model and needs Ari's OK (CLAUDE.md), see OWNER-ONLY.
@@ -508,7 +516,7 @@ the latest nightly on main and port/26.1.2, and the newest ATM11 file on CurseFo
   `grep multiforge run.sh`, start through the panel (about 85 s to `Done`; a normal boot logs
   about 129 pre-existing ERROR lines from the pack).
 - **ATM11** on the Pelican panel (LXC 60627, panel + wings), server `c6266a6a`, egg
-  "MultiForge Modpack (26.1)", MultiForge 2.0.0-alpha.10 (since 2026-12-28), pack ServerFiles-0.17.0-beta. Players
+  "MultiForge Modpack (26.1)", MultiForge 2.0.0-alpha.10 (since 2026-12-28), pack ServerFiles-1.0.0 (since 2026-12-28). Players
   join `atm11.nullsect0r.dev` through mc-router on the Proxy VM 60604
   (`/root/mc-router/routes-config.json`, not hot-reloaded: `docker restart mc-router`). Still open:
   a real-player playtest, MOTD and server icon.
