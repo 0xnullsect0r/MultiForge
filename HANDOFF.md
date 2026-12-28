@@ -438,7 +438,17 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   night), so the failing world is gone; the nightly artifact holds logs only. Probably pre-existing and rare
   (the events changed in alpha.10 cannot fire in the gate's player-free world). Next: make the gate keep
   and upload the two worlds of a failing run (or print `WorldDiff` per category) so the next one can be
-  diagnosed.
+  diagnosed. **#226 (port) / #227 (develop): the nightly now uploads
+  `parity-worlds-<sha>` when the gate fails.**
+- **Where per-listener audits stop paying (2026-12-28):** `FinalizeSpawnEvent` has EnderIO obelisk
+  managers (per-level sets written by block entities in other regions), NeoVitae's lantern index (loads
+  chunks), Occultism and Apotheosis spawning entities, KubeGroovy script events and Architectury's bridge.
+  Those must stay serial, so each post still hands off once and moving the simple listeners (Witchery,
+  WSTweaks, Gateways, Ice and Fire, EvilCraft, Twilight Forest) saves next to nothing.
+  `EntityJoinLevelEvent` has the same KubeGroovy/Architectury blockers. The rest of the ATM11 serial lane
+  needs a different lever: a cheaper hand-off (batching a region's serial posts per tick instead of one
+  wait each), or more cores (OWNER-ONLY: LXC 60627 has 8). #224 (MobEffectEvent$Applicable) waits for the
+  next prerelease.
   Note: installing with the NeoForge installer into an egg volume leaves the root `unix_args.txt`
   symlink on the old version; repoint it (the release updater does this itself).
 
