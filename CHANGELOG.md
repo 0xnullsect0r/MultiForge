@@ -1,5 +1,43 @@
 # CHANGELOG
 
+## mc26.1.2-v2.0.0-alpha.9 — Minecraft 26.1.2
+
+**Still alpha. Not for important worlds.** Use it only on a world you can lose.
+Loading a 1.21.1 world in 26.1.2 upgrades it permanently. Needs Java 25 and a
+pinned release (`MF_VERSION=mc26.1.2-v2.0.0-alpha.9`): `latest` stays on the
+1.21.1 line, and this prerelease is never offered to 1.21.1 servers.
+
+Install into a new, empty server directory:
+
+```
+curl -fsSL https://github.com/0xnullsect0r/MultiForge/releases/download/mc26.1.2-v2.0.0-alpha.9/multiforge-update.sh | MF_VERSION=mc26.1.2-v2.0.0-alpha.9 JAVA_HOME=/path/to/jdk-25 sh
+```
+
+### What changed since alpha.8
+
+- **Lithium's sleeping block entities no longer crash the region tick.** With
+  Lithium's `world.block_entity_ticking.sleeping`, a sleeping block-entity
+  ticker returns no position; MultiForge passed that to
+  `Level.shouldTickBlocksAt` and the region tick crashed with a
+  `NullPointerException`. A ticker with no position is now skipped
+  (#205, from #202 by ArturGamerHD58).
+
+- **Bench: `-PregionSize` applies to bot swarms too.** It was applied only in
+  armor-stand mode, so bot swarms kept 16-chunk sections (#209).
+
+### What has been tested
+
+- All required GameTests pass, with every region on a worker, in hybrid and
+  in strict mode, including a new one for a ticker whose position turns null.
+- alpha.8's tests still stand: All the Mods 11 0.17.0-beta boots with no mixin
+  injection failure and ticks at 20 TPS; ATM 11 on a Pelican panel server
+  with 20 walking protocol bots, no crash and no disconnects.
+
+### What has not been tested
+
+- Real players on any modpack, and worlds with real history.
+- Upgrading a world from 1.21.1. Do not do this with an alpha.
+
 ## mc26.1.2-v2.0.0-alpha.8 — Minecraft 26.1.2
 
 **Still alpha. Not for important worlds.** Use it only on a world you can lose.
