@@ -489,7 +489,13 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
    fresh terrain in this world (the 0.17 run's 8.6 TPS had it pregenerated). Note for bots: 1.0.0 changes
    the channel list, so `benchdist/multiforge-bench-channels.txt` must come from the 1.0.0 server (the 0.17
    file is kept as `.0.17.txt`); a stale one fails NeoForge negotiation ("Incompatible client").
-2. Release #224 (MobEffectEvent$Applicable) in the next 26.1 prerelease.
+2. **Done 2026-12-28: released mc26.1.2-v2.0.0-alpha.11** (#232 bump, tag on `port/26.1.2` 91f4e818,
+   branch nightly 52375512829 and release run 52380616928 green, 12 assets, prerelease, `latest` still
+   v1.14.4) with #224 and #226. **Pelican updated alpha.10 → alpha.11** with the release updater
+   (checksum OK, `unix_args.txt` repointed, panel `MULTIFORGE_VERSION` = 2.0.0-alpha.11, DB backup
+   `*-pre-alpha11.sqlite`): `Done`, 0 injection failures. **Pelican overworld pregenerated** with Chunky
+   to radius 2500 around 0,0 (99,225 chunks in 39.5 min; world 836 MB → 1.3 GB), so joins and
+   exploration within 2,500 blocks don't wait on worldgen.
 3. ATM11 tick rate: the rest of the serial lane needs a cheaper hand-off (batching), which changes the
    barrier tick model and needs Ari's OK (CLAUDE.md), see OWNER-ONLY.
 4. Held on purpose, not started: outer Gradle 9 / Spotless 8; the ATM10 serial-lane hot spots above.
@@ -521,7 +527,7 @@ the latest nightly on main and port/26.1.2, and the newest ATM11 file on CurseFo
   `grep multiforge run.sh`, start through the panel (about 85 s to `Done`; a normal boot logs
   about 129 pre-existing ERROR lines from the pack).
 - **ATM11** on the Pelican panel (LXC 60627, panel + wings), server `c6266a6a`, egg
-  "MultiForge Modpack (26.1)", MultiForge 2.0.0-alpha.10 (since 2026-12-28), pack ServerFiles-1.0.0 (since 2026-12-28). Players
+  "MultiForge Modpack (26.1)", MultiForge 2.0.0-alpha.11 (since 2026-12-28), pack ServerFiles-1.0.0 (since 2026-12-28). Players
   join `atm11.nullsect0r.dev` through mc-router on the Proxy VM 60604
   (`/root/mc-router/routes-config.json`, not hot-reloaded: `docker restart mc-router`). Still open:
   a real-player playtest, MOTD and server icon.
