@@ -1,5 +1,41 @@
 # CHANGELOG
 
+## mc26.1.2-v2.0.0-alpha.10 — Minecraft 26.1.2
+
+**Still alpha. Not for important worlds.** Use it only on a world you can lose.
+Loading a 1.21.1 world in 26.1.2 upgrades it permanently. Needs Java 25 and a
+pinned release (`MF_VERSION=mc26.1.2-v2.0.0-alpha.10`): `latest` stays on the
+1.21.1 line, and this prerelease is never offered to 1.21.1 servers.
+
+Install into a new, empty server directory:
+
+```
+curl -fsSL https://github.com/0xnullsect0r/MultiForge/releases/download/mc26.1.2-v2.0.0-alpha.10/multiforge-update.sh | MF_VERSION=mc26.1.2-v2.0.0-alpha.10 JAVA_HOME=/path/to/jdk-25 sh
+```
+
+### What changed since alpha.9
+
+- **Fewer region waits on All the Mods 11.** Digging and item-attribute
+  queries no longer hand off to the server thread for the mods whose listeners
+  were audited as region-safe: `PlayerEvent$BreakSpeed` (#217),
+  `ItemAttributeModifierEvent` (#220) and `PlayerEvent$HarvestCheck` (#222).
+  Other mods' listeners for these events still run on the server thread. With
+  30 bots on an 8-core server, ATM 11 went from 7.0 to 8.6 TPS when players
+  are spread out (about +22%); players crowded into one area gain little.
+
+### What has been tested
+
+- All required GameTests pass, with every region on a worker, in hybrid and
+  in strict mode.
+- ATM 11 0.17.0-beta on an 8-core Pelican server with a 40 GB heap and 30
+  walking, building protocol bots: no crash, no disconnects, no ownership
+  violations, clean save; GC pauses under 0.4 s, no full GC.
+
+### What has not been tested
+
+- Real players on any modpack, and worlds with real history.
+- Upgrading a world from 1.21.1. Do not do this with an alpha.
+
 ## mc26.1.2-v2.0.0-alpha.9 — Minecraft 26.1.2
 
 **Still alpha. Not for important worlds.** Use it only on a world you can lose.
