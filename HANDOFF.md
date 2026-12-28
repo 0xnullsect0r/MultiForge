@@ -357,6 +357,39 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   are in `~/MultiForge-port.leftover-20261227`. **Don't use `--delete-branch` for a branch checked out
   in a worktree.** Rerun attempt 7 to read the `*:cross-region` probes.
 
+## ATM11 production readiness, first verdict (2026-12-27, alpha.8): NOT READY for many players
+- **Cross-region (AriPC, `~/mf-tools/xregion-svc.sh`, a transient user service in `mf-bench.slice` with
+  MemoryMax 28G, outside the Aetheris gradle lane, approved by Ari).** Attempt 8 (4 walking bots, spread 800,
+  8-chunk regions, 12G): 2 neighbouring regions on workers, 12,395 worker ticks, 17.2 TPS, 0 violations,
+  0 limbo, clean stop. Cross-thread paths ran (510 worker chunk loads served by the server thread, 1,653
+  visibility and 3,628 waypoint deferrals, ticket changes deferred), but there were still **0 reroutes /
+  no `*:cross-region` probe**. One 26 s stall (Artifacts swim hook on the server thread) happened while
+  AriPC was short on memory.
+- **Full size on Pelican** (scratch copy of c6266a6a in `/root/mf-scratch/atm11`, Docker `yolks:java_25`,
+  `-Xms40G -Xmx40G` + the egg's G1 flags + GC log, 56 GB container cap, offline, port 25599, view 10).
+  Bots run on Pelican itself (`/root/mf-scratch/run-bots.sh`, bench classpath in `benchdist/`; through
+  the AriPC→proxy SSH tunnel every bot timed out in the configuration phase). The live server was stopped
+  during the test (0 players) and restarted afterwards.
+  - 30 walking/building bots, joined in 3 groups of 10: 30/30 stayed connected, 0 disconnects, ~4,800
+    blocks placed and broken, 0 crashes, 0 ownership violations, no hang reports, clean stop (save 19 s).
+  - **Clustered near spawn (6 groups on a 350-block ring): one region of 95 sections on the server thread,
+    3.9 TPS (190 ms mean, 276 ms p99), ~1.2 of 8 cores used.**
+  - **Spread (6 groups on a 1200-block ring): 6 regions on workers, 7.0 TPS (103 ms mean, 157 ms p99),
+    ~3 cores used.** Each region ticks in 18-35 ms; the server thread waits at the barrier. Workers waited
+    13.2 s in total on 101,539 serial-lane hand-offs, the likely cost. 55 mod-listener CMEs were recovered
+    (`event.listener-cme.recovered`).
+  - **Mass join hurts:** 30 bots at 2 joins/s stalled the server (27 s behind) in the configuration phase
+    (ATM11 sends big recipe/config payloads per player), and Vanilla timed out the bots. A restart with
+    many players reconnecting at once will kick people.
+  - **Memory:** with 30 players the live set after young GC was ~4.5 GB; the container's peak RSS was 23 GB.
+    GC: 100 pauses, mean 67 ms, p99 293 ms, max 391 ms, **0 full GCs**. A 40-48 GB heap is stable but
+    generous. 40G heap + ~8 GB off-heap fits Ari's 48 GB target; LXC 60627 has 68 GB, shared with the
+    Conquest server (8G heap), so leave ~10 GB headroom.
+- **Blocking production:** the tick rate. Even spread, 30 players give ~7 TPS on Pelican's 8 cores. Next:
+  profile the serial-lane hand-offs on ATM11 (`event.dispatch.serial.mod.*`; audit/defer the top mods as
+  on 1.21.1), stock A/B at 30 bots for a baseline, more cores for the LXC if the host has them, a staggered
+  join or proxy-side login queue, and pregenerating to the world border.
+
 ## Open work (in rough priority)
 1. **In-game check** on the live ATM10 server (needs a player): Pollen Sieve into an Advanced
    Beehive, and Mekanism multiblocks forming and running. Moving the live server to ATM10 8.7 on
