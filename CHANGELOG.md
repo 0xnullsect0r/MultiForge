@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## v1.14.4 - Lithium's sleeping block entities no longer crash the region tick
+
+- **Servers with Lithium's block-entity sleeping keep running.** Lithium puts an
+  idle block entity to sleep by swapping its ticker for one with no position.
+  MultiForge's region tick passed that null position to Vanilla's
+  "should this chunk tick" check and crashed with a NullPointerException. A
+  ticker with no position is now skipped; it has nothing to do while asleep
+  and gets its position back when it wakes (#202 by ArturGamerHD58, #204).
+- Bench: `-PregionSize` now applies to bot swarms too (#208).
+
 ## v1.14.3 - Radium and Lithium load again
 
 - **Mods that capture Vanilla locals apply again.** MultiForge's patches
