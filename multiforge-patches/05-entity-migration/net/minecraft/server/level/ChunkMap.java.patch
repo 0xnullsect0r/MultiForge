@@ -160,7 +160,7 @@
                  trackedEntity.updatePlayers(players);
                  Entity entity = trackedEntity.entity;
                  if (entity instanceof ServerPlayer) {
-@@ -1223,40 +1295,193 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+@@ -1223,40 +1295,204 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
          }
  
          if (!movedPlayers.isEmpty()) {
@@ -212,9 +212,19 @@
 +     * player's own tracker is updated against every player, as Vanilla's move does.
 +     */
 +    private void mfUpdateTrackingNear(ServerPlayer player, boolean includeSelf) {
-+        java.util.List<ChunkMap.TrackedEntity> candidates = new ArrayList<>();
-+        it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<ChunkMap.TrackedEntity> dedupe =
-+                new it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<>();
++        // Buffers reused across moves (this runs for every move packet); a nested call, e.g.
++        // from a StartTracking listener that moves the player, gets fresh ones.
++        ChunkMap.MfTrackingScratch scratch = ChunkMap.MfTrackingScratch.acquire();
++        try {
++            this.mfUpdateTrackingNear(player, includeSelf, scratch);
++        } finally {
++            scratch.release();
++        }
++    }
++
++    private void mfUpdateTrackingNear(ServerPlayer player, boolean includeSelf, ChunkMap.MfTrackingScratch scratch) {
++        java.util.List<ChunkMap.TrackedEntity> candidates = scratch.candidates;
++        it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<ChunkMap.TrackedEntity> dedupe = scratch.dedupe;
 +        Set<ChunkMap.TrackedEntity> seen = this.mfSeenBy.get(player);
 +        if (seen != null) {
 +            for (ChunkMap.TrackedEntity tracker : seen) {
@@ -224,8 +234,9 @@
 +        if (player.getChunkTrackingView() instanceof ChunkTrackingView.Positioned view) {
 +            // ChunkTrackingView.contains reaches viewDistance + 1 chunks from the centre.
 +            int r = view.viewDistance() + 2;
-+            java.util.List<Entity> near = this.level.mfEntitiesInChunks(
-+                    view.center().x() - r, view.center().z() - r, view.center().x() + r, view.center().z() + r);
++            java.util.List<Entity> near = scratch.near;
++            this.level.mfEntitiesInChunks(
++                    view.center().x() - r, view.center().z() - r, view.center().x() + r, view.center().z() + r, near);
 +            synchronized (this.entityMap) {
 +                for (Entity entity : near) {
 +                    ChunkMap.TrackedEntity tracker = this.entityMap.get(entity.getId());
@@ -359,7 +370,7 @@
              if (entity.seenBy.contains(player.connection)) {
                  consumer.accept(entity.entity);
              }
-@@ -1316,7 +1541,7 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+@@ -1316,7 +1552,7 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
  
      // Neo: Getter for players watching an entity.
      public List<ServerPlayer> getPlayersWatching(Entity entity) {
@@ -368,7 +379,7 @@
          if (trackedEntity != null) {
              var ret = new java.util.ArrayList<ServerPlayer>(trackedEntity.seenBy.size());
              for (var connection : trackedEntity.seenBy) {
-@@ -1409,6 +1634,7 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+@@ -1409,6 +1645,7 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
  
          public void removePlayer(ServerPlayer player) {
              if (this.seenBy.remove(player.connection)) {
@@ -376,7 +387,7 @@
                  this.serverEntity.removePairing(player);
                  if (this.seenBy.isEmpty()) {
                      ChunkMap.this.level.debugSynchronizers().dropEntity(this.entity);
-@@ -1428,6 +1654,7 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+@@ -1428,6 +1665,7 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
                      && ChunkMap.this.isChunkTracked(player, this.entity.chunkPosition().x(), this.entity.chunkPosition().z());
                  if (visibleToPlayer) {
                      if (this.seenBy.add(player.connection)) {
@@ -384,7 +395,7 @@
                          this.serverEntity.addPairing(player);
                          if (this.seenBy.size() == 1) {
                              ChunkMap.this.level.debugSynchronizers().registerEntity(this.entity);
-@@ -1441,11 +1668,23 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+@@ -1441,11 +1679,23 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
              }
          }
  
@@ -408,7 +419,7 @@
              int effectiveRange = this.range;
  
              for (Entity passenger : this.entity.getIndirectPassengers()) {
-@@ -1479,4 +1718,24 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+@@ -1479,4 +1729,63 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
      public void scheduleOnMainThreadMailbox(Runnable runnable) {
          mainThreadExecutor.schedule(runnable);
      }
@@ -430,6 +441,45 @@
 +
 +        static net.multiforge.runtime.region.RegionPhase.Deferred onChunkReadyToSend(ChunkMap map, ChunkHolder holder, LevelChunk chunk) {
 +            return () -> map.onChunkReadyToSend(holder, chunk);
++        }
++    }
++
++    /**
++     * MultiForge: mfUpdateTrackingNear's buffers, one set per thread, cleared after each use
++     * so no entity stays referenced. A named class, not a lambda or an anonymous one, so
++     * Vanilla's synthetic names in ChunkMap do not move.
++     */
++    static final class MfTrackingScratch {
++        private static final ThreadLocal<MfTrackingScratch> LOCAL = new MfTrackingScratchLocal();
++
++        final java.util.List<ChunkMap.TrackedEntity> candidates = new ArrayList<>();
++        final it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<ChunkMap.TrackedEntity> dedupe =
++                new it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<>();
++        final java.util.List<Entity> near = new ArrayList<>();
++        private boolean inUse;
++
++        static MfTrackingScratch acquire() {
++            MfTrackingScratch scratch = LOCAL.get();
++            if (scratch.inUse) scratch = new MfTrackingScratch();
++            scratch.inUse = true;
++            return scratch;
++        }
++
++        void release() {
++            this.candidates.clear();
++            this.near.clear();
++            // Shrink after a large view, so the next clear() does not wipe a big table.
++            this.dedupe.clear();
++            this.dedupe.trim(64);
++            this.inUse = false;
++        }
++    }
++
++    /** MultiForge: the per-thread MfTrackingScratch. */
++    static final class MfTrackingScratchLocal extends ThreadLocal<MfTrackingScratch> {
++        @Override
++        protected MfTrackingScratch initialValue() {
++            return new MfTrackingScratch();
 +        }
 +    }
  }

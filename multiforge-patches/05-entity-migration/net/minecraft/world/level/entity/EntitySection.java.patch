@@ -1,0 +1,14 @@
+--- a/net/minecraft/world/level/entity/EntitySection.java
++++ b/net/minecraft/world/level/entity/EntitySection.java
+@@ -61,6 +61,11 @@ public class EntitySection<T extends EntityAccess> {
+         return this.storage.stream();
+     }
+ 
++    /** MultiForge: adds this section's entities to {@code into}, without a stream (ChunkMap's indexed tracking). */
++    public void mfAddAllTo(java.util.List<? super T> into) {
++        into.addAll(this.storage);
++    }
++
+     public Visibility getStatus() {
+         return this.chunkStatus;
+     }
