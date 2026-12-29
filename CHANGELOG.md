@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v1.14.7 - Less allocation per player move
+
+- **Player movement allocates less.** The per-move entity-tracking update now
+  reuses its buffers and reads each entity section without a stream. On the
+  26.1 line, with 30 walking players on an 8-core server, the server thread
+  did 9% less work and the tick rate rose by about 2.5% (#244, #245).
+
 ## v1.14.6 - Cheaper entity tracking on player movement
 
 - **Player movement costs the server thread less.** For every move packet the
