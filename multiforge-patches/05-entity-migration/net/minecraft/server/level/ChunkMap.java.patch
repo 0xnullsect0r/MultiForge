@@ -384,7 +384,7 @@
                          this.serverEntity.addPairing(player);
                          if (this.seenBy.size() == 1) {
                              ChunkMap.this.level.debugSynchronizers().registerEntity(this.entity);
-@@ -1441,6 +1668,15 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+@@ -1441,11 +1668,23 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
              }
          }
  
@@ -400,7 +400,15 @@
          private int scaledRange(int range) {
              return ChunkMap.this.level.getServer().getScaledTrackingDistance(range);
          }
-@@ -1479,4 +1715,24 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+ 
+         private int getEffectiveRange() {
++            // MultiForge: no passengers, no loop. getIndirectPassengers builds a stream per
++            // call, and this runs for every entity near a player on every move packet.
++            if (!this.entity.isVehicle()) return this.scaledRange(this.range);
+             int effectiveRange = this.range;
+ 
+             for (Entity passenger : this.entity.getIndirectPassengers()) {
+@@ -1479,4 +1718,24 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
      public void scheduleOnMainThreadMailbox(Runnable runnable) {
          mainThreadExecutor.schedule(runnable);
      }
