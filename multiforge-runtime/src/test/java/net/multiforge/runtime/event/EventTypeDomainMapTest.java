@@ -103,6 +103,8 @@ class EventTypeDomainMapTest {
                 .isEmpty();
         assertThat(EventTypeDomainMap.deferredEntry("tv.soaryn.xycraft.core.event.ItemEntityTickEvent"))
                 .isTrue();
+        assertThat(EventTypeDomainMap.deferredEntry("dev.su5ed.mffs.util.SetBlockEvent"))
+                .isTrue();
     }
 
     @Test

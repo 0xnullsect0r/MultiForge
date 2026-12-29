@@ -400,6 +400,18 @@ public final class EventTypeDomainMap {
                 "net.neoforged.neoforge.event.entity.EntityEvent$EntityConstructing",
                 "top.theillusivec4.curios.common.event.CuriosEventHandler",
                 "me.desht.pneumaticcraft.common.event.MiscEventHandler");
+        // Astral Sorcery's attribute post-processing (AttributeEvent$PostProcessVanilla /
+        // $PostProcessModded), posted when an entity's attribute value is computed. Its only
+        // listener in ATM10 (Astral Sorcery 2.0.3.59), PerkAttributeLimiter, looks the
+        // attribute up in Astral's frozen REGISTRY_PERK_ATTRIBUTE_LIMITS, reads the limit's
+        // config suppliers and clamps the event's value: nothing else is read or written.
+        // ~100k serial-lane posts in an ATM10 walking soak.
+        audited(
+                "hellfirepvp.astralsorcery.common.event.AttributeEvent$PostProcessVanilla",
+                "hellfirepvp.astralsorcery.common.perk.PerkAttributeLimiter");
+        audited(
+                "hellfirepvp.astralsorcery.common.event.AttributeEvent$PostProcessModded",
+                "hellfirepvp.astralsorcery.common.perk.PerkAttributeLimiter");
         // Lionfishapi EntityMixin.fluidCollision: the entity standing on a fluid.
         audited(
                 "com.github.L_Ender.lionfishapi.server.event.StandOnFluidEvent",
@@ -411,6 +423,16 @@ public final class EventTypeDomainMap {
         // region, so it cannot run on the region: the post runs on the server thread
         // after the level's regions, when no worker is running.
         DEFERRED.add("tv.soaryn.xycraft.core.event.ItemEntityTickEvent");
+        // MFFS LevelMixin/LevelChunkMixin -> ModUtil.onSetBlock -> SetBlockEvent: every
+        // block set in the level (a plain LevelEvent: not cancellable, and the poster
+        // discards the result). Each force-field projector listens itself
+        // (ProjectorBlockEntity.onSetBlock: if it is projecting and the new state is not a
+        // force field, invalidate its projection cache at that position), so one set is
+        // one post per loaded projector, and the projector may be in another region: it
+        // reads its own projection stage. Deferred, the invalidation runs on the server
+        // thread after the level's regions, before any projector's next tick. It was the
+        // top real serial-lane hand-off in an ATM10 walking soak (658k posts).
+        DEFERRED.add("dev.su5ed.mffs.util.SetBlockEvent");
 
         // Player events.
         put("net.neoforged.neoforge.event.entity.player.PlayerEvent$PlayerLoggedInEvent", DispatchDomainKind.GLOBAL);
