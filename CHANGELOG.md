@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## v1.14.6 - Cheaper entity tracking on player movement
+
+- **Player movement costs the server thread less.** For every move packet the
+  server re-checks which nearby entities the player can see, and for each one
+  it worked out the entity's tracking range through a fresh passenger stream,
+  even for the vast majority that carry no passengers. That case now returns
+  the same range directly. On the 26.1 line, with 30 walking players on an
+  8-core server, it cut that work from 9% to under 2% of the server thread and
+  raised the tick rate by about 15% (#239, #240).
+
 ## v1.14.5 - Fewer server-thread waits on All the Mods 10
 
 - **MFFS force-field projectors no longer stall region ticks.** MFFS posts an
