@@ -152,8 +152,8 @@
 +     * PersistentEntitySectionManager.mfEntitiesInChunks), for ChunkMap's
 +     * indexed entity tracking.
 +     */
-+    public java.util.List<Entity> mfEntitiesInChunks(int minX, int minZ, int maxX, int maxZ) {
-+        return this.entityManager.mfEntitiesInChunks(minX, minZ, maxX, maxZ);
++    public void mfEntitiesInChunks(int minX, int minZ, int maxX, int maxZ, java.util.List<Entity> into) {
++        this.entityManager.mfEntitiesInChunks(minX, minZ, maxX, maxZ, into);
 +    }
 +
 +    /**
