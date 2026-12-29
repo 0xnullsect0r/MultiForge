@@ -249,7 +249,7 @@
      }
  
      @Override
-@@ -303,84 +366,203 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
+@@ -303,84 +366,202 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
      }
  
      public boolean isLoaded(UUID p_157551_) {
@@ -271,12 +271,12 @@
 +     * how ChunkMap finds the tracked entities near a player without scanning the
 +     * whole level.
 +     */
-+    public List<T> mfEntitiesInChunks(int minX, int minZ, int maxX, int maxZ) {
++    public void mfEntitiesInChunks(int minX, int minZ, int maxX, int maxZ, List<? super T> into) {
 +        // One sorted-set range per section column, as Vanilla's getEntities(AABB) does,
 +        // not one stream per chunk: ChunkMap asks this on every player move, for every
 +        // chunk in view (625 at view distance 10). The box is inset 2 blocks because
 +        // forEachAccessibleNonEmptySection widens it by 2 (4 below).
-+        PersistentEntitySectionManager.MfSectionCollector<T> found = new PersistentEntitySectionManager.MfSectionCollector<>();
++        PersistentEntitySectionManager.MfSectionCollector<T> found = new PersistentEntitySectionManager.MfSectionCollector<>(into);
 +        net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(
 +                SectionPos.sectionToBlockCoord(minX) + 2.0,
 +                -3.0E7,
@@ -287,7 +287,6 @@
 +        synchronized (this.mfLock) {
 +            this.sectionStorage.forEachAccessibleNonEmptySection(box, found);
 +        }
-+        return found.entities;
 +    }
 +
      public boolean canPositionTick(BlockPos p_202168_) {
@@ -505,7 +504,7 @@
      }
  
      class Callback implements EntityInLevelCallback {
-@@ -388,6 +570,9 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
+@@ -388,6 +569,9 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
          private final Entity realEntity;
          private long currentSectionKey;
          private EntitySection<T> currentSection;
@@ -515,7 +514,7 @@
  
          Callback(T p_157614_, long p_157615_, EntitySection<T> p_157616_) {
              this.entity = p_157614_;
-@@ -401,19 +586,30 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
+@@ -401,19 +585,30 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
              BlockPos blockpos = this.entity.blockPosition();
              long i = SectionPos.asLong(blockpos);
              if (i != this.currentSectionKey) {
@@ -554,7 +553,7 @@
                  if (this.realEntity != null) net.neoforged.neoforge.common.CommonHooks.onEntityEnterSection(this.realEntity, oldSectionKey, i);
              }
          }
-@@ -450,12 +646,22 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
+@@ -450,12 +645,22 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
  
          @Override
          public void onRemove(Entity.RemovalReason p_157619_) {
@@ -581,7 +580,7 @@
              if (visibility.isTicking()) {
                  PersistentEntitySectionManager.this.stopTicking(this.entity);
              }
-@@ -468,9 +674,13 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
+@@ -468,9 +673,13 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
                  PersistentEntitySectionManager.this.callbacks.onDestroyed(this.entity);
              }
  
@@ -597,7 +596,7 @@
          }
      }
  
-@@ -479,4 +689,31 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
+@@ -479,4 +688,34 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
          PENDING,
          LOADED;
      }
@@ -610,12 +609,15 @@
 +     */
 +    /** MultiForge: collects the entities of the sections it is given (mfEntitiesInChunks). */
 +    static final class MfSectionCollector<T extends EntityAccess> implements net.minecraft.util.AbortableIterationConsumer<EntitySection<T>> {
-+        final List<T> entities = new java.util.ArrayList<>();
++        final List<? super T> entities;
++
++        MfSectionCollector(List<? super T> into) {
++            this.entities = into;
++        }
 +
 +        @Override
 +        public net.minecraft.util.AbortableIterationConsumer.Continuation accept(EntitySection<T> section) {
-+            java.util.Iterator<T> it = section.getEntities().iterator();
-+            while (it.hasNext()) this.entities.add(it.next());
++            section.mfAddAllTo(this.entities);
 +            return net.minecraft.util.AbortableIterationConsumer.Continuation.CONTINUE;
 +        }
 +    }

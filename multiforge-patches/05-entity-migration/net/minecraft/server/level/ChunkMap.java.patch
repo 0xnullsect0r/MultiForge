@@ -130,7 +130,7 @@
                  chunkmap$trackedentity.updatePlayers(list1);
                  Entity entity = chunkmap$trackedentity.entity;
                  if (entity instanceof ServerPlayer) {
-@@ -1146,21 +1204,194 @@ public class ChunkMap extends ChunkStorage implements ChunkHolder.PlayerProvider
+@@ -1146,21 +1204,205 @@ public class ChunkMap extends ChunkStorage implements ChunkHolder.PlayerProvider
          }
  
          if (!list.isEmpty()) {
@@ -181,9 +181,19 @@
 +     * against every player, as Vanilla's move does.
 +     */
 +    private void mfUpdateTrackingNear(ServerPlayer player, boolean includeSelf) {
-+        java.util.List<ChunkMap.TrackedEntity> candidates = new ArrayList<>();
-+        it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<ChunkMap.TrackedEntity> dedupe =
-+                new it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<>();
++        // Buffers reused across moves (this runs for every move packet); a nested call, e.g.
++        // from a StartTracking listener that moves the player, gets fresh ones.
++        ChunkMap.MfTrackingScratch scratch = ChunkMap.MfTrackingScratch.acquire();
++        try {
++            this.mfUpdateTrackingNear(player, includeSelf, scratch);
++        } finally {
++            scratch.release();
++        }
++    }
++
++    private void mfUpdateTrackingNear(ServerPlayer player, boolean includeSelf, ChunkMap.MfTrackingScratch scratch) {
++        java.util.List<ChunkMap.TrackedEntity> candidates = scratch.candidates;
++        it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<ChunkMap.TrackedEntity> dedupe = scratch.dedupe;
 +        Set<ChunkMap.TrackedEntity> seen = this.mfSeenBy.get(player);
 +        if (seen != null) {
 +            for (ChunkMap.TrackedEntity tracker : seen) {
@@ -193,8 +203,9 @@
 +        if (player.getChunkTrackingView() instanceof ChunkTrackingView.Positioned view) {
 +            // ChunkTrackingView.contains reaches viewDistance + 1 chunks from the centre.
 +            int r = view.viewDistance() + 2;
-+            java.util.List<Entity> near = this.level.mfEntitiesInChunks(
-+                    view.center().x - r, view.center().z - r, view.center().x + r, view.center().z + r);
++            java.util.List<Entity> near = scratch.near;
++            this.level.mfEntitiesInChunks(
++                    view.center().x - r, view.center().z - r, view.center().x + r, view.center().z + r, near);
 +            synchronized (this.entityMap) {
 +                for (Entity entity : near) {
 +                    ChunkMap.TrackedEntity tracker = this.entityMap.get(entity.getId());
@@ -327,7 +338,7 @@
          if (chunkmap$trackedentity != null) {
              chunkmap$trackedentity.broadcastAndSend(p_140335_);
          }
-@@ -1210,7 +1441,10 @@ public class ChunkMap extends ChunkStorage implements ChunkHolder.PlayerProvider
+@@ -1210,7 +1452,10 @@ public class ChunkMap extends ChunkStorage implements ChunkHolder.PlayerProvider
  
      // Neo: Getter for players watching an entity.
      public List<ServerPlayer> getPlayersWatching(Entity entity) {
@@ -339,7 +350,7 @@
          if (trackedEntity != null) {
              var ret = new java.util.ArrayList<ServerPlayer>(trackedEntity.seenBy.size());
              for (var connection : trackedEntity.seenBy) {
-@@ -1290,6 +1524,7 @@ public class ChunkMap extends ChunkStorage implements ChunkHolder.PlayerProvider
+@@ -1290,6 +1535,7 @@ public class ChunkMap extends ChunkStorage implements ChunkHolder.PlayerProvider
  
          public void removePlayer(ServerPlayer p_140486_) {
              if (this.seenBy.remove(p_140486_.connection)) {
@@ -347,7 +358,7 @@
                  this.serverEntity.removePairing(p_140486_);
              }
          }
-@@ -1306,19 +1541,38 @@ public class ChunkMap extends ChunkStorage implements ChunkHolder.PlayerProvider
+@@ -1306,19 +1552,38 @@ public class ChunkMap extends ChunkStorage implements ChunkHolder.PlayerProvider
                      && ChunkMap.this.isChunkTracked(p_140498_, this.entity.chunkPosition().x, this.entity.chunkPosition().z);
                  if (flag) {
                      if (this.seenBy.add(p_140498_.connection)) {
@@ -386,7 +397,7 @@
              int i = this.range;
  
              for (Entity entity : this.entity.getIndirectPassengers()) {
-@@ -1352,4 +1606,29 @@ public class ChunkMap extends ChunkStorage implements ChunkHolder.PlayerProvider
+@@ -1352,4 +1617,66 @@ public class ChunkMap extends ChunkStorage implements ChunkHolder.PlayerProvider
      public void scheduleOnMainThreadMailbox(ChunkTaskPriorityQueueSorter.Message<Runnable> msg) {
          mainThreadMailbox.tell(msg);
      }
@@ -413,6 +424,43 @@
 +
 +        static net.multiforge.runtime.region.RegionPhase.Deferred onChunkReadyToSend(ChunkMap map, LevelChunk chunk) {
 +            return () -> map.onChunkReadyToSend(chunk);
++        }
++    }
++
++    /**
++     * MultiForge: mfUpdateTrackingNear's buffers, one set per thread, cleared after each use
++     * so no entity stays referenced. A named class, not a lambda or an anonymous one, so
++     * Vanilla's synthetic names in ChunkMap do not move.
++     */
++    static final class MfTrackingScratch {
++        private static final ThreadLocal<MfTrackingScratch> LOCAL = new MfTrackingScratchLocal();
++
++        final java.util.List<ChunkMap.TrackedEntity> candidates = new ArrayList<>();
++        final it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<ChunkMap.TrackedEntity> dedupe =
++                new it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<>();
++        final java.util.List<Entity> near = new ArrayList<>();
++        private boolean inUse;
++
++        static MfTrackingScratch acquire() {
++            MfTrackingScratch scratch = LOCAL.get();
++            if (scratch.inUse) scratch = new MfTrackingScratch();
++            scratch.inUse = true;
++            return scratch;
++        }
++
++        void release() {
++            this.candidates.clear();
++            this.near.clear();
++            this.dedupe.clear();
++            this.inUse = false;
++        }
++    }
++
++    /** MultiForge: the per-thread MfTrackingScratch. */
++    static final class MfTrackingScratchLocal extends ThreadLocal<MfTrackingScratch> {
++        @Override
++        protected MfTrackingScratch initialValue() {
++            return new MfTrackingScratch();
 +        }
 +    }
  }
