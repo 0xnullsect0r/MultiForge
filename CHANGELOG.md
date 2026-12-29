@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## v1.14.5 - Fewer server-thread waits on All the Mods 10
+
+- **MFFS force-field projectors no longer stall region ticks.** MFFS posts an
+  event for every block set in the world, once per loaded projector, and every
+  post made a region wait for the server thread (658k waits in a walking ATM10
+  soak). The event cannot be cancelled and nothing reads its result, so it now
+  runs on the server thread after the regions without making them wait; each
+  projector still sees every block change before its next tick.
+- **Astral Sorcery's attribute limiter runs on the region.** It only clamps an
+  attribute value from Astral's own registry and config (~100k waits in the
+  same soak).
+
 ## v1.14.4 - Lithium's sleeping block entities no longer crash the region tick
 
 - **Servers with Lithium's block-entity sleeping keep running.** Lithium puts an
