@@ -1,5 +1,37 @@
 # CHANGELOG
 
+## mc26.1.2-v2.0.0-alpha.14 — Minecraft 26.1.2
+
+**Still alpha. Not for important worlds.** Use it only on a world you can lose.
+Loading a 1.21.1 world in 26.1.2 upgrades it permanently. Needs Java 25 and a
+pinned release (`MF_VERSION=mc26.1.2-v2.0.0-alpha.14`): `latest` stays on the
+1.21.1 line, and this prerelease is never offered to 1.21.1 servers.
+
+Install into a new, empty server directory:
+
+```
+curl -fsSL https://github.com/0xnullsect0r/MultiForge/releases/download/mc26.1.2-v2.0.0-alpha.14/multiforge-update.sh | MF_VERSION=mc26.1.2-v2.0.0-alpha.14 JAVA_HOME=/path/to/jdk-25 sh
+```
+
+### What changed since alpha.13
+
+- **Player movement allocates less.** The per-move entity-tracking update now
+  reuses its buffers and reads each entity section without a stream (#244).
+
+### What has been tested
+
+- All required GameTests pass, with every region on a worker, in hybrid and
+  in strict mode.
+- All the Mods 11 1.0.0 on an 8-core Pelican server, 40 GB heap, 30 walking,
+  building bots over six areas, same world as alpha.13: 7.16 TPS against 6.99,
+  9% less work on the server thread. No crash, no disconnects, no ownership
+  violations, clean save.
+
+### What has not been tested
+
+- Real players on any modpack, and worlds with real history.
+- Upgrading a world from 1.21.1. Do not do this with an alpha.
+
 ## mc26.1.2-v2.0.0-alpha.13 — Minecraft 26.1.2
 
 **Still alpha. Not for important worlds.** Use it only on a world you can lose.
