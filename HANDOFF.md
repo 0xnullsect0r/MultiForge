@@ -554,6 +554,21 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
    alpha.14 (#246, tag d961e3fd, nightly 52456037416); release runs 52461053542 / 52460437636 green.
    **Pelican on alpha.14** via `/root/mf-scratch/update-live.sh <tag> <version>` (checksum-verified updater,
    refuses if anyone is online, panel DB backup, version variable, waits for `Done`).
+2e. **Clustered layout profiled, and stock A/B (2026-12-29).** alpha.14 code, same Pelican world, 30 bots
+   in 6 clusters on a 350-block ring (`ab-spread.sh <dir> <tag> 350`): **3.95 TPS**; one region of 167
+   sections ticking on one worker at ~290 ms p50, the server thread at ~100% (JFR `jdk.ThreadPark`: it
+   parked 0.2 s in 180 s; the other workers parked ~165 s each, idle). The big region's worker: natural
+   spawning ~50% (spawnCategoryForPosition, biome/structure lookups through the already-cached worker
+   `getChunk` path), entity ticks ~42%. The server thread: movement handling 44% (tracking update 26%),
+   chunk ticking 13%, waypoints 12%. Serial-lane waits are not the cause (13.6 s over the whole run).
+   This is the design limit: one region is one thread's work. **Stock NeoForge 26.1.2.130 on a copy of
+   the same world with the same bots** (`ab-stock.sh`, `/root/mf-scratch/atm11-stock`) **crashed**:
+   the watchdog killed it ("A single server tick took 60.00 seconds", same `max-tick-time=60000`) with 22
+   of 30 bots joined, still at spawn, before placement. So MultiForge carries this load where stock does
+   not, but clustered play stays slow. Levers left: fewer chunks per player (Ari's call:
+   `view-distance`/`simulation-distance` 10 → 8 on the production server cuts tracked chunks by ~35% and
+   spawning work with it), more cores (helps spread play only), or splitting one region's work (design
+   change).
 3. ATM11 tick rate: the rest of the serial lane needs a cheaper hand-off (batching), which changes the
    barrier tick model and needs Ari's OK (CLAUDE.md), see OWNER-ONLY.
 4. Held on purpose, not started: outer Gradle 9 / Spotless 8; the ATM10 serial-lane hot spots above.
@@ -566,6 +581,8 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
 - **More cores for LXC 60627** (Pelican, 8 cores; it is not on `proxmox-host`): 30 spread players reach
   8.6 TPS at best on 8 cores.
 - **Approve or reject the batched serial-lane hand-off design** (changes the barrier tick model).
+- **ATM11 view/simulation distance** (production `server.properties`, now 10/10): 8/8 would cut per-player
+  chunk and tracking work by ~35%; recommended if crowds gather in one area.
 - **Opening ATM11 (atm11.nullsect0r.dev) to the community** after a real-player playtest; MOTD and server
   icon.
 
