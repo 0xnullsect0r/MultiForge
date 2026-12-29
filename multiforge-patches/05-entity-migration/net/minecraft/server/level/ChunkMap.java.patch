@@ -347,7 +347,7 @@
                  this.serverEntity.removePairing(p_140486_);
              }
          }
-@@ -1306,14 +1541,30 @@ public class ChunkMap extends ChunkStorage implements ChunkHolder.PlayerProvider
+@@ -1306,19 +1541,38 @@ public class ChunkMap extends ChunkStorage implements ChunkHolder.PlayerProvider
                      && ChunkMap.this.isChunkTracked(p_140498_, this.entity.chunkPosition().x, this.entity.chunkPosition().z);
                  if (flag) {
                      if (this.seenBy.add(p_140498_.connection)) {
@@ -378,7 +378,15 @@
          private int scaledRange(int p_140484_) {
              return ChunkMap.this.level.getServer().getScaledTrackingDistance(p_140484_);
          }
-@@ -1352,4 +1603,29 @@ public class ChunkMap extends ChunkStorage implements ChunkHolder.PlayerProvider
+ 
+         private int getEffectiveRange() {
++            // MultiForge: no passengers, no loop. getIndirectPassengers builds a stream per
++            // call, and this runs for every entity near a player on every move packet.
++            if (!this.entity.isVehicle()) return this.scaledRange(this.range);
+             int i = this.range;
+ 
+             for (Entity entity : this.entity.getIndirectPassengers()) {
+@@ -1352,4 +1606,29 @@ public class ChunkMap extends ChunkStorage implements ChunkHolder.PlayerProvider
      public void scheduleOnMainThreadMailbox(ChunkTaskPriorityQueueSorter.Message<Runnable> msg) {
          mainThreadMailbox.tell(msg);
      }
