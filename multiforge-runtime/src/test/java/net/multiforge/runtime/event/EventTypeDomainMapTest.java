@@ -104,6 +104,8 @@ class EventTypeDomainMapTest {
                 .isEmpty();
         assertThat(EventTypeDomainMap.deferredEntry("tv.soaryn.xycraft.core.event.ItemEntityTickEvent"))
                 .isTrue();
+        assertThat(EventTypeDomainMap.deferredEntry("dev.su5ed.mffs.util.SetBlockEvent"))
+                .isTrue();
         assertThat(EventTypeDomainMap.auditedListeners(
                         "net.neoforged.neoforge.event.entity.player.PlayerEvent$BreakSpeed"))
                 .hasValueSatisfying(listeners -> assertThat(listeners)
