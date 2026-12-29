@@ -1,5 +1,40 @@
 # CHANGELOG
 
+## mc26.1.2-v2.0.0-alpha.12 — Minecraft 26.1.2
+
+**Still alpha. Not for important worlds.** Use it only on a world you can lose.
+Loading a 1.21.1 world in 26.1.2 upgrades it permanently. Needs Java 25 and a
+pinned release (`MF_VERSION=mc26.1.2-v2.0.0-alpha.12`): `latest` stays on the
+1.21.1 line, and this prerelease is never offered to 1.21.1 servers.
+
+Install into a new, empty server directory:
+
+```
+curl -fsSL https://github.com/0xnullsect0r/MultiForge/releases/download/mc26.1.2-v2.0.0-alpha.12/multiforge-update.sh | MF_VERSION=mc26.1.2-v2.0.0-alpha.12 JAVA_HOME=/path/to/jdk-25 sh
+```
+
+### What changed since alpha.11
+
+- **MFFS force-field projectors no longer stall region ticks.** MFFS posts an
+  event for every block set in the world, once per loaded projector, and each
+  post made a region wait for the server thread; it was the top such wait on
+  All the Mods 11 1.0.0. The event cannot be cancelled and nothing reads its
+  result, so it now runs on the server thread after the regions without making
+  them wait; each projector still sees every block change before its next tick.
+
+### What has been tested
+
+- All required GameTests pass, with every region on a worker, in hybrid and
+  in strict mode.
+- alpha.11's tests still stand: All the Mods 11 1.0.0 on an 8-core Pelican
+  server with a 40 GB heap and 30 walking, building bots: no crash, no
+  disconnects, no ownership violations, clean save.
+
+### What has not been tested
+
+- Real players on any modpack, and worlds with real history.
+- Upgrading a world from 1.21.1. Do not do this with an alpha.
+
 ## mc26.1.2-v2.0.0-alpha.11 — Minecraft 26.1.2
 
 **Still alpha. Not for important worlds.** Use it only on a world you can lose.
