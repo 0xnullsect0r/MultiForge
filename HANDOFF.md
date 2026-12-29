@@ -520,6 +520,26 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
    packs; further TPS needs fewer cycles on the server thread (profile what it runs: deferred posts,
    chunk management, packet handling) or more cores. Next agent step: a JFR profile of the server thread
    during the Pelican 30-bot spread phase (`jcmd 1 JFR.start` inside the container, local file only).
+2c. **Server-thread profile and v1.14.6 / alpha.13 (2026-12-28/29).** JFR (`settings=profile`, 180 s,
+   inside the Pelican scratch container: `docker exec atm11-scratch jcmd 1 JFR.start ...`, then
+   `jfr print --events jdk.ExecutionSample` and the Python aggregation in this session; files stay in
+   `/root/mf-scratch/atm11-a12/`) during the 30-bot spread phase on alpha.12: the server thread had
+   8.3k samples vs ~4k per worker, so it is the bottleneck. **`handleMovePlayer` 45.6% of it,
+   `mfUpdateTrackingNear` 32.8%**, `TrackedEntity.getEffectiveRange` the top frame (9.1% inclusive:
+   `getIndirectPassengers()` builds a lambda Iterable over a flatMap stream per call, for every entity
+   near the player on every move). **#239 (port) / #240 (develop):** early `return scaledRange(range)`
+   when `!entity.isVehicle()` (same `passengers` list, exact; no mod in ATM10 8.7 / ATM11 1.0.0 overrides
+   `getIndirectPassengers`). A/B same world: getEffectiveRange 9.1% → 1.6%, mfUpdateTrackingNear 32.8% →
+   21.5%, handleMovePlayer 45.6% → 36.9%, **6.06 → 6.99 TPS** (p99 187 → 163 ms). Released as **v1.14.6**
+   (#240 with bump, #242 develop → main, tag on main b6211cc1, nightly 52438100614, release run
+   52446625087, `latest`) and **alpha.13** (#241, tag 06fcd318, nightly 52438163458 green on rerun: the
+   first try failed the strict swarm on 2 region overruns with 0 violations, a CI-runner hiccup; release
+   run 52446666700). **Pelican on alpha.13.** What is left inside mfUpdateTrackingNear: `mfEntitiesInChunks`
+   46% (entities of (view+2)² chunks per move; `EntitySection.getEntities()` is a stream, ~15% of that is
+   stream/Guava iterator overhead: an `EntitySection` accessor doing `into.addAll(storage)` would save
+   ~2% of the server thread), Vanilla `updatePlayer` 28% (incl. `seenBy.remove`), dedupe set 13%,
+   `entityMap.get` 7%. Rest of the server thread: spawning-chunk collection 4%, `Level.getEntities` 4%,
+   waypoints ~7% (`ServerWaypointManager.updateWaypoint/updatePlayer/updateConnection`).
 3. ATM11 tick rate: the rest of the serial lane needs a cheaper hand-off (batching), which changes the
    barrier tick model and needs Ari's OK (CLAUDE.md), see OWNER-ONLY.
 4. Held on purpose, not started: outer Gradle 9 / Spotless 8; the ATM10 serial-lane hot spots above.
@@ -551,7 +571,7 @@ the latest nightly on main and port/26.1.2, and the newest ATM11 file on CurseFo
   `grep multiforge run.sh`, start through the panel (about 85 s to `Done`; a normal boot logs
   about 129 pre-existing ERROR lines from the pack).
 - **ATM11** on the Pelican panel (LXC 60627, panel + wings), server `c6266a6a`, egg
-  "MultiForge Modpack (26.1)", MultiForge 2.0.0-alpha.12 (since 2026-12-29), pack ServerFiles-1.0.0 (since 2026-12-28). Players
+  "MultiForge Modpack (26.1)", MultiForge 2.0.0-alpha.13 (since 2026-12-29), pack ServerFiles-1.0.0 (since 2026-12-28). Players
   join `atm11.nullsect0r.dev` through mc-router on the Proxy VM 60604
   (`/root/mc-router/routes-config.json`, not hot-reloaded: `docker restart mc-router`). Still open:
   a real-player playtest, MOTD and server icon.
