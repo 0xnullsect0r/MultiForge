@@ -133,8 +133,8 @@
 +    }
 +
 +    /** MultiForge: the entities in the chunk rectangle's accessible sections, for ChunkMap's indexed tracking. */
-+    public java.util.List<Entity> mfEntitiesInChunks(int minX, int minZ, int maxX, int maxZ) {
-+        return this.entityManager.mfEntitiesInChunks(minX, minZ, maxX, maxZ);
++    public void mfEntitiesInChunks(int minX, int minZ, int maxX, int maxZ, java.util.List<Entity> into) {
++        this.entityManager.mfEntitiesInChunks(minX, minZ, maxX, maxZ, into);
 +    }
 +
 +    /** MultiForge: this level's entity manager, for the census and heal (EntityAudit). */
