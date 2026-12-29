@@ -510,8 +510,16 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
    **Audited and left serial on ATM10:** XyCraft `BlockOnRemoveEvent` (389k; removes from a per-level
    Xynergy graph) and `NeighborNotifyEvent` (360k; Modern Industrialization multiblock listener, Logistics
    Networks registry, XyCraft volume lookup, EnderIO fire crafting all touch per-level shared state).
-   Next ATM10 candidates: `BlockDropsEvent` (115k), `LivingShieldBlockEvent` (43k), `LivingHealEvent`
-   (41k; Relics `isSameThread` gate, see above).
+   Also audited and left serial on ATM10: `BlockDropsEvent` (115k; KubeJS hands it to pack scripts, so every
+   post hands off anyway) and `LivingShieldBlockEvent` (43k; Ars Elemental casts spells, Apothic
+   Enchanting hurts the attacker, Astral reads per-player perk maps).
+   **alpha.12 on Pelican** (pack 1.0.0, world pregenerated to r2500, same 30-bot protocol, 40G): clustered
+   3.71 TPS, spread 7.41 TPS (99 ms, p99 148, 7 regions), 0 disconnects, 0 violations. The MFFS deferral
+   works (187k posts deferred; serial-lane waits 10.6 s total vs 13-15 s before), but TPS did not move:
+   **the server thread is now the bottleneck**, not region waits. Per-event audits are exhausted on both
+   packs; further TPS needs fewer cycles on the server thread (profile what it runs: deferred posts,
+   chunk management, packet handling) or more cores. Next agent step: a JFR profile of the server thread
+   during the Pelican 30-bot spread phase (`jcmd 1 JFR.start` inside the container, local file only).
 3. ATM11 tick rate: the rest of the serial lane needs a cheaper hand-off (batching), which changes the
    barrier tick model and needs Ari's OK (CLAUDE.md), see OWNER-ONLY.
 4. Held on purpose, not started: outer Gradle 9 / Spotless 8; the ATM10 serial-lane hot spots above.
