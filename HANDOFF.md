@@ -540,6 +540,20 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
    ~2% of the server thread), Vanilla `updatePlayer` 28% (incl. `seenBy.remove`), dedupe set 13%,
    `entityMap.get` 7%. Rest of the server thread: spawning-chunk collection 4%, `Level.getEntities` 4%,
    waypoints ~7% (`ServerWaypointManager.updateWaypoint/updatePlayer/updateConnection`).
+2d. **v1.14.7 / alpha.14 (2026-12-29): reused indexed-tracking buffers.** #244 (port) / #245 (develop):
+   `mfUpdateTrackingNear`'s candidate list, dedupe set and near-entity list live in a per-thread
+   `ChunkMap.MfTrackingScratch` (named nested class; a re-entrant call, e.g. a StartTracking listener
+   moving the player, gets fresh ones; cleared after use), and `EntitySection.mfAddAllTo` (new 05 patch)
+   replaces the stream iteration. First try trimmed the set after every use and lost (ReferenceOpenHashSet
+   2.9% → 5.4%, TPS flat); without the trim, A/B in the same Pelican world vs alpha.13: server-thread
+   samples 8,024 → 7,283 (−9%), handleMovePlayer 36.9% → 32.2%, mfUpdateTrackingNear 21.5% → 19.0%,
+   mfEntitiesInChunks 9.9% → 5.8%, **6.99 → 7.16 TPS** (p99 163 → 178 ms, within noise). The A/B protocol
+   is now `/root/mf-scratch/ab-spread.sh <scratch dir> <tag>` on Pelican (run it as an aetheris ssh
+   background job: a long foreground ssh call times out), results in `/root/mf-scratch/results/`.
+   Released: v1.14.7 (#245 with bump, #247 develop → main, tag on main 4ee961f4, nightly 52456026047) and
+   alpha.14 (#246, tag d961e3fd, nightly 52456037416); release runs 52461053542 / 52460437636 green.
+   **Pelican on alpha.14** via `/root/mf-scratch/update-live.sh <tag> <version>` (checksum-verified updater,
+   refuses if anyone is online, panel DB backup, version variable, waits for `Done`).
 3. ATM11 tick rate: the rest of the serial lane needs a cheaper hand-off (batching), which changes the
    barrier tick model and needs Ari's OK (CLAUDE.md), see OWNER-ONLY.
 4. Held on purpose, not started: outer Gradle 9 / Spotless 8; the ATM10 serial-lane hot spots above.
@@ -571,7 +585,7 @@ the latest nightly on main and port/26.1.2, and the newest ATM11 file on CurseFo
   `grep multiforge run.sh`, start through the panel (about 85 s to `Done`; a normal boot logs
   about 129 pre-existing ERROR lines from the pack).
 - **ATM11** on the Pelican panel (LXC 60627, panel + wings), server `c6266a6a`, egg
-  "MultiForge Modpack (26.1)", MultiForge 2.0.0-alpha.13 (since 2026-12-29), pack ServerFiles-1.0.0 (since 2026-12-28). Players
+  "MultiForge Modpack (26.1)", MultiForge 2.0.0-alpha.14 (since 2026-12-29), pack ServerFiles-1.0.0 (since 2026-12-28). Players
   join `atm11.nullsect0r.dev` through mc-router on the Proxy VM 60604
   (`/root/mc-router/routes-config.json`, not hot-reloaded: `docker restart mc-router`). Still open:
   a real-player playtest, MOTD and server icon.
