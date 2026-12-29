@@ -419,7 +419,7 @@
              int effectiveRange = this.range;
  
              for (Entity passenger : this.entity.getIndirectPassengers()) {
-@@ -1479,4 +1729,63 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+@@ -1479,4 +1729,61 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
      public void scheduleOnMainThreadMailbox(Runnable runnable) {
          mainThreadExecutor.schedule(runnable);
      }
@@ -468,9 +468,7 @@
 +        void release() {
 +            this.candidates.clear();
 +            this.near.clear();
-+            // Shrink after a large view, so the next clear() does not wipe a big table.
 +            this.dedupe.clear();
-+            this.dedupe.trim(64);
 +            this.inUse = false;
 +        }
 +    }
