@@ -357,18 +357,165 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   are in `~/MultiForge-port.leftover-20261227`. **Don't use `--delete-branch` for a branch checked out
   in a worktree.** Rerun attempt 7 to read the `*:cross-region` probes.
 
-## Open work (in rough priority)
-1. **In-game check** on the live ATM10 server (needs a player): Pollen Sieve into an Advanced
-   Beehive, and Mekanism multiblocks forming and running. Moving the live server to ATM10 8.7 on
-   v1.14.0 (Ari's call; same recipe as below, pack files from `~/mf-packs/atm10-8.7`).
-   `multiforge-update.sh` is byte-identical in v1.12.9 and v1.13.0 (sha256 `6b223ccf…0e353`).
-2. ATM11 on Pelican is on alpha.7 with pack 0.17 (see above); a real-player playtest is next.
-   Next ATM11 work: a swarm wide enough to form several regions (spread ≥ 2048, maybe
-   `-PregionSize`) to hunt cross-region bugs; ATM11 0.16.0-beta's 305 mods include AE2, RS,
-   Integrated Dynamics, XNet, Pipez, LaserIO, SFM, Powah (no Mekanism yet).
-3. Next candidates noted by ZCode, not started: Phase 1 group-by-group patch port onto the 26.1
-   tree; outer Gradle 9 / Spotless 8 (held on purpose); long soaks; the ATM10 serial-lane hot
-   spots above.
+## ATM11 production readiness, first verdict (2026-12-27, alpha.8): NOT READY for many players
+- **Cross-region (AriPC, `~/mf-tools/xregion-svc.sh`, a transient user service in `mf-bench.slice` with
+  MemoryMax 28G, outside the Aetheris gradle lane, approved by Ari).** Attempt 8 (4 walking bots, spread 800,
+  8-chunk regions, 12G): 2 neighbouring regions on workers, 12,395 worker ticks, 17.2 TPS, 0 violations,
+  0 limbo, clean stop. Cross-thread paths ran (510 worker chunk loads served by the server thread, 1,653
+  visibility and 3,628 waypoint deferrals, ticket changes deferred), but there were still **0 reroutes /
+  no `*:cross-region` probe**. One 26 s stall (Artifacts swim hook on the server thread) happened while
+  AriPC was short on memory.
+- **Full size on Pelican** (scratch copy of c6266a6a in `/root/mf-scratch/atm11`, Docker `yolks:java_25`,
+  `-Xms40G -Xmx40G` + the egg's G1 flags + GC log, 56 GB container cap, offline, port 25599, view 10).
+  Bots run on Pelican itself (`/root/mf-scratch/run-bots.sh`, bench classpath in `benchdist/`; through
+  the AriPC→proxy SSH tunnel every bot timed out in the configuration phase). The live server was stopped
+  during the test (0 players) and restarted afterwards.
+  - 30 walking/building bots, joined in 3 groups of 10: 30/30 stayed connected, 0 disconnects, ~4,800
+    blocks placed and broken, 0 crashes, 0 ownership violations, no hang reports, clean stop (save 19 s).
+  - **Clustered near spawn (6 groups on a 350-block ring): one region of 95 sections on the server thread,
+    3.9 TPS (190 ms mean, 276 ms p99), ~1.2 of 8 cores used.**
+  - **Spread (6 groups on a 1200-block ring): 6 regions on workers, 7.0 TPS (103 ms mean, 157 ms p99),
+    ~3 cores used.** Each region ticks in 18-35 ms; the server thread waits at the barrier. Workers waited
+    13.2 s in total on 101,539 serial-lane hand-offs, the likely cost. 55 mod-listener CMEs were recovered
+    (`event.listener-cme.recovered`).
+  - **Mass join hurts:** 30 bots at 2 joins/s stalled the server (27 s behind) in the configuration phase
+    (ATM11 sends big recipe/config payloads per player), and Vanilla timed out the bots. A restart with
+    many players reconnecting at once will kick people.
+  - **Memory:** with 30 players the live set after young GC was ~4.5 GB; the container's peak RSS was 23 GB.
+    GC: 100 pauses, mean 67 ms, p99 293 ms, max 391 ms, **0 full GCs**. A 40-48 GB heap is stable but
+    generous. 40G heap + ~8 GB off-heap fits Ari's 48 GB target; LXC 60627 has 68 GB, shared with the
+    Conquest server (8G heap), so leave ~10 GB headroom.
+- **Blocking production:** the tick rate. Even spread, 30 players give ~7 TPS on Pelican's 8 cores. Next:
+  profile the serial-lane hand-offs on ATM11 (`event.dispatch.serial.mod.*`; audit/defer the top mods as
+  on 1.21.1), stock A/B at 30 bots for a baseline, more cores for the LXC if the host has them, a staggered
+  join or proxy-side login queue, and pregenerating to the world border.
+
+- **Serial-lane hot list from the Pelican 30-bot soak** (probe dump at the end of
+  `pelican:/root/mf-scratch/atm11/server.out`): `PlayerEvent$BreakSpeed` 474,800, `ItemAttributeModifierEvent`
+  151,720, `PlayerEvent$HarvestCheck` 75,968, `LivingEquipmentChangeEvent` 53,677,
+  `PlayLevelSoundEvent$AtPosition` 50,011; by mod: utilitarian 82k, thaumaturge 76k, silentgear 58k,
+  mahoutsukai 55k, neovitae 54k, apotheosis 51k, witchery 50k. **BreakSpeed triage:** the pack's 21 handlers in
+  19 classes (AdvancedAE, Apotheosis, ApothicEnchanting, Undergarden ×2, Allthemodium, Hephaestus ×2,
+  Iron's Lib, JustDireThings, Mahoutsukai, Modular Routers, Occultism, Silent Gear, Thaumaturge ×2, Witchery)
+  write no field or static and call no collection/world mutator *in their own body* (`javap` scan). Their
+  callees were then audited (Apotheosis Omnetic affix/gem → `OmneticUtil`, Placebo per-stack cache;
+  Mahoutsukai `StrengtheningSpellEffect`, which may clear a component on the player's own held stack).
+  **#217 (port, da784165): the 19 classes run BreakSpeed on the region**; AE2's `SkyStoneBreakSpeed` keeps
+  the lane. Unreleased. Next: an installer with #217 (alpha.10 or a local fork build; the port worktree's
+  fork workspace is gone, so run `setup` again), then rerun the Pelican 30-bot soak
+  (`/root/mf-scratch/run-bots.sh`, swap the scratch server's installer) and compare with 7.0 TPS spread /
+  3.9 clustered. Then do HarvestCheck and ItemAttributeModifierEvent the same way.
+- **#217 measured on Pelican** (local fork build `~/mf-tools/port-installer.sh`, installed into the same
+  scratch world, same 30-bot protocol, 40G): BreakSpeed serial posts ~474.8k/20 min → 20.4k/~8 min
+  (≈ −90%), but serial-lane hand-offs stayed ~99k, now led by `ItemAttributeModifierEvent` (103k),
+  `LivingEquipmentChangeEvent` 36k, `PlayLevelSoundEvent$AtPosition` 33k, `LivingEntityUseItemEvent$Tick`
+  31k. Clustered 3.57 TPS (217 ms) vs 3.9 before: no gain; spread 7.59 TPS (99 ms, p99 141) vs 7.04: +8%.
+  Clean stop, 0 violations, 0 disconnects. One event at a time is not enough; the serial lane's total
+  volume is what costs. Next is ItemAttributeModifierEvent (posted per stack per attribute query).
+- **#220 (port, a5534503): 20 audited `ItemAttributeModifierEvent` listener classes run on the region**
+  (Twilight Forest's TravellersGearEvents, which rewrites the stack's components, stays serial). Measured
+  with #217 + #220 (same protocol): **spread 8.61 TPS (90 ms mean, p99 130)** vs 7.04 baseline / 7.59
+  #217 alone, ≈ +22%; **clustered 4.10 TPS** vs 3.9. 0 disconnects, 0 violations, clean stop. Serial
+  list now: `LivingEquipmentChangeEvent` 67k, `PlayLevelSoundEvent$AtPosition` 50k, BreakSpeed 35k
+  (unaudited listeners left), `EntityJoinLevelEvent` 33k, `FinalizeSpawnEvent` 33k,
+  `MobEffectEvent$Applicable` 33k, `HarvestCheck` 28k.
+- **#222 (HarvestCheck) and #224 (`MobEffectEvent$Applicable`, 11 classes; Architectury's bridge stays
+  serial)** audited and merged on the port. **Not movable as is:** `LivingEquipmentChangeEvent`
+  (Architectury, Tesseract and Oritech forward to arbitrary handlers; Apotheosis fires advancement
+  triggers; Twilight Forest sends packets) and `PlayLevelSoundEvent$AtPosition` (Utilitarian's sound
+  muffler returns early unless `MinecraftServer.isSameThread()`, so on a region it would silently stop
+  muffling, the Relics pattern). Reusable scan: `~/mf-tools/audit-listeners.sh <mods dir> <event>`.
+- **Released mc26.1.2-v2.0.0-alpha.10** (#223 bump, tag on `port/26.1.2` 7683ec64; release run
+  52225821313 green, 12 assets, prerelease, `latest` still v1.14.4) with #217, #220, #222. #224 is merged
+  after the tag and unreleased. **Pelican ATM11 updated alpha.8 → alpha.10** with the release's
+  `multiforge-update.sh` (checksum OK, `unix_args.txt` repointed, backup in `.multiforge-backup/`, panel
+  `MULTIFORGE_VERSION` = 2.0.0-alpha.10, DB backup `/root/backups/pelican-db-*-pre-alpha10.sqlite`): boots
+  to `Done`, 0 injection failures. Still not open to the community.
+- **Parity gate, rare divergence (open):** the alpha.10 branch nightly failed once with 1 chunk
+  (overworld -45,-50) differing from stock, with the same digest at 1 and 4 workers (deterministic for that
+  seed world). The rerun passed and 16/16 local runs on fresh seed worlds passed
+  (`~/mf-tools/parity-loop.sh`). The stock seed world is regenerated every run (its digest differs every
+  night), so the failing world is gone; the nightly artifact holds logs only. Probably pre-existing and rare
+  (the events changed in alpha.10 cannot fire in the gate's player-free world). Next: make the gate keep
+  and upload the two worlds of a failing run (or print `WorldDiff` per category) so the next one can be
+  diagnosed. **#226 (port) / #227 (develop): the nightly now uploads
+  `parity-worlds-<sha>` when the gate fails.**
+- **Where per-listener audits stop paying (2026-12-28):** `FinalizeSpawnEvent` has EnderIO obelisk
+  managers (per-level sets written by block entities in other regions), NeoVitae's lantern index (loads
+  chunks), Occultism and Apotheosis spawning entities, KubeGroovy script events and Architectury's bridge.
+  Those must stay serial, so each post still hands off once and moving the simple listeners (Witchery,
+  WSTweaks, Gateways, Ice and Fire, EvilCraft, Twilight Forest) saves next to nothing.
+  `EntityJoinLevelEvent` has the same KubeGroovy/Architectury blockers. The rest of the ATM11 serial lane
+  needs a different lever: a cheaper hand-off (batching a region's serial posts per tick instead of one
+  wait each), or more cores (OWNER-ONLY: LXC 60627 has 8). #224 (MobEffectEvent$Applicable) waits for the
+  next prerelease.
+  Note: installing with the NeoForge installer into an egg volume leaves the root `unix_args.txt`
+  symlink on the old version; repoint it (the release updater does this itself).
+
+## Open work (updated 2026-12-28)
+
+### Done since the list was written (agent items)
+- **ATM11 wide-swarm cross-region hunt on Pelican:** alpha.10, 40 GB scratch copy, 30 walking/building bots in
+  6 clusters on a 500-block ring (`/root/mf-scratch/run-bots.sh`, placement as in the readiness section):
+  4 neighbouring regions on workers merged to 2 as bots walked, 6.0 TPS over 10 min (p99 301 ms),
+  **0 ownership violations, 0 limbo, 0 exceptions, 0 disconnects**, 3 region overruns (508-760 ms), clean
+  save. Logged: about 56 deferred chunk-ticket warnings from Thaumaturge `WardHandler.isWarded` (reached
+  from its BreakSpeed listener, audited in #217), which reads the dug block's chunk with `Level.getChunk`.
+  The deferral is MultiForge's designed path; the chunk is the digging player's own, but the #217 audit
+  missed that read. Still no direct cross-region write (`*:cross-region` probes 0): bots walk between
+  regions but don't write into another region's chunks.
+- **Parity-gate rare divergence:** 20 more local runs on fresh seed worlds with the alpha.10 release
+  installer at 1 and 4 workers (40 comparisons, `~/mf-tools/parity-loop.sh`): all PASS. Not reproduced;
+  the nightly now uploads `parity-worlds-<sha>` when the gate fails (#226/#227), which is the next step if
+  it recurs. Treated as closed until then.
+- **Phase 1 group-by-group patch port onto 26.1:** done. `port/26.1.2`'s `multiforge-patches/README.md`
+  says "every group ported", and all 9 groups are populated (01:6, 02:19, 04:3, 05:56, 06:3, 08:6, 09:1
+  patches; 03/07 empty on both lines), with the 1.21.1 set kept as `spec-1.21.1/`.
+
+### Open agent work
+1. **ATM11 1.0.0 (done 2026-12-28):** NeoForge 26.1.2.130 like 0.17 (no fork rebase), 324 client / 310
+   server mods; vs 0.17.0-beta only SpiderOverhaul, FancyMenu, LibTooltips and Starcatcher changed version.
+   Server files `https://mediafilez.forgecdn.net/files/10472/847/ServerFiles-1.0.0.zip` (sha256
+   `b14dd330…f7e83a`), unpacked at `~/mf-packs/atm11-1.0.0`. Local check on the alpha.10 release
+   installer (`PACK=… ~/mf-tools/xregion-svc.sh`, 4 walking bots, spread 1500, 12G): boots, 0 injection
+   failures, 4 regions on workers, 20.0 TPS (5.8 ms mean, p99 11.2), 0 violations, 0 overruns, clean stop.
+   **Pelican moved to pack 1.0.0** (alpha.10, existing world): volume backup
+   `/root/backups/atm11-volume-pre-1.0.0-20261228-1853.tar.gz`, panel DB backup `*-pre-atm11-1.0.0.sqlite`,
+   0.17 pack mods replaced by 1.0.0's, Chunky kept, config/kubegroovy/defaultconfigs/local overlaid, panel
+   `PACK_URL`/`PACK_SHA256` set to 1.0.0. Boots to `Done`, 0 injection failures, 24 ERROR lines (pack noise,
+   as before). **30-bot protocol on 1.0.0** (scratch copy of the upgraded volume in
+   `/root/mf-scratch/atm11-100`, alpha.10, 40G): clustered 3.95 TPS (197 ms), spread 7.54 TPS (98 ms, p99
+   146) on 6 worker regions, 0 disconnects, 0 violations, 22.5 GB RSS, clean save. The spread ring was
+   fresh terrain in this world (the 0.17 run's 8.6 TPS had it pregenerated). Note for bots: 1.0.0 changes
+   the channel list, so `benchdist/multiforge-bench-channels.txt` must come from the 1.0.0 server (the 0.17
+   file is kept as `.0.17.txt`); a stale one fails NeoForge negotiation ("Incompatible client").
+2. **Done 2026-12-28: released mc26.1.2-v2.0.0-alpha.11** (#232 bump, tag on `port/26.1.2` 91f4e818,
+   branch nightly 52375512829 and release run 52380616928 green, 12 assets, prerelease, `latest` still
+   v1.14.4) with #224 and #226. **Pelican updated alpha.10 → alpha.11** with the release updater
+   (checksum OK, `unix_args.txt` repointed, panel `MULTIFORGE_VERSION` = 2.0.0-alpha.11, DB backup
+   `*-pre-alpha11.sqlite`): `Done`, 0 injection failures. **Pelican overworld pregenerated** with Chunky
+   to radius 2500 around 0,0 (99,225 chunks in 39.5 min; world 836 MB → 1.3 GB), so joins and
+   exploration within 2,500 blocks don't wait on worldgen.
+3. ATM11 tick rate: the rest of the serial lane needs a cheaper hand-off (batching), which changes the
+   barrier tick model and needs Ari's OK (CLAUDE.md), see OWNER-ONLY.
+4. Held on purpose, not started: outer Gradle 9 / Spotless 8; the ATM10 serial-lane hot spots above.
+
+### OWNER-ONLY (needs Ari)
+- **In-game check on the live ATM10 server** (needs a player): Pollen Sieve into an Advanced Beehive;
+  Mekanism multiblocks forming and running. Agents never touch LXC 60622.
+- **Moving the live ATM10 server to ATM10 8.7 on v1.14.4** (Ari's call; recipe under Deployments, pack
+  files in `~/mf-packs/atm10-8.7`). The live server is still ATM10 8.6 on v1.13.1.
+- **More cores for LXC 60627** (Pelican, 8 cores; it is not on `proxmox-host`): 30 spread players reach
+  8.6 TPS at best on 8 cores.
+- **Approve or reject the batched serial-lane hand-off design** (changes the barrier tick model).
+- **Opening ATM11 (atm11.nullsect0r.dev) to the community** after a real-player playtest; MOTD and server
+  icon.
+
+### Watcher
+`~/Projects/multiforge-watch` (systemd user timer `multiforge-watch.timer`, every 2 h): diffs open PRs,
+the latest nightly on main and port/26.1.2, and the newest ATM11 file on CurseForge; logs changes to
+`~/.local/state/multiforge-watch/watch.log` and sends a desktop notification. Stop with
+`systemctl --user disable --now multiforge-watch.timer`.
 
 ## Deployments
 - **Live ATM10** (production, players): Crafty 4.10.8 server "ATM 10"
@@ -380,7 +527,7 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   `grep multiforge run.sh`, start through the panel (about 85 s to `Done`; a normal boot logs
   about 129 pre-existing ERROR lines from the pack).
 - **ATM11** on the Pelican panel (LXC 60627, panel + wings), server `c6266a6a`, egg
-  "MultiForge Modpack (26.1)", MultiForge 2.0.0-alpha.7, pack ServerFiles-0.17.0-beta. Players
+  "MultiForge Modpack (26.1)", MultiForge 2.0.0-alpha.11 (since 2026-12-28), pack ServerFiles-1.0.0 (since 2026-12-28). Players
   join `atm11.nullsect0r.dev` through mc-router on the Proxy VM 60604
   (`/root/mc-router/routes-config.json`, not hot-reloaded: `docker restart mc-router`). Still open:
   a real-player playtest, MOTD and server icon.
