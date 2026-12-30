@@ -452,6 +452,62 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   Note: installing with the NeoForge installer into an egg volume leaves the root `unix_args.txt`
   symlink on the old version; repoint it (the release updater does this itself).
 
+## ATM11 production server (Pelican), state 2026-12-30
+
+- **Where:** Pelican panel on LXC 60627 (8 cores, 68 GB), server `c6266a6a` ("multi-forge-modpack261"),
+  egg "MultiForge Modpack (26.1)"; public name `atm11.nullsect0r.dev` through mc-router on the Proxy VM
+  60604 (`/root/mc-router/routes-config.json`); a status ping from outside answers (26.1.2, protocol 775).
+- **Software:** All the Mods 11 **1.0.0** server files (newest stable on CurseForge; sha256 `b14dd330…f7e83a`,
+  panel `PACK_URL`/`PACK_SHA256` set) on MultiForge **mc26.1.2-v2.0.0**, the first stable 26.1 release
+  (https://github.com/0xnullsect0r/MultiForge/releases/tag/mc26.1.2-v2.0.0; #250 stable-tag plumbing, never
+  `latest`; #251 bump with `multiforge_patches_enabled=true`; tag on `port/26.1.2` e94dbf39; release nightly
+  52808206137 and release run 52813966600 green; prerelease=false, `latest` still v1.14.7). Installed
+  2026-12-30 with `update-live.sh`: `Done` at 18:53:06 UTC, 0 injection failures, 24 ERROR lines (pack
+  noise, as on every boot). Chunky kept; overworld pregenerated to r2500.
+- **Memory:** panel memory 49152 MB (container limit ~54 GB); the egg's `MaxRAMPercentage=80` gives
+  **MaxHeapSize 40.3 GiB** (checked with `jcmd 1 VM.flags`). The Conquest server on the same LXC has ~10.5 GB.
+  GC log: `logs/gc.log` (5 × 20 MB rotation).
+- **server.properties:** MOTD "Homies International | All the Mods 11 / MultiForge – play at
+  atm11.nullsect0r.dev" (§ colours), the pack's 64×64 `server-icon.png`, `online-mode=true`,
+  `white-list=false`, `max-players=20`, view/simulation distance 10/10, `max-tick-time=60000`.
+  Backups of earlier versions: `/root/backups/atm11-server.properties.*`, `atm11-user_jvm_args.*`.
+- **Restart policy:** Wings crash detection is on (`/etc/pelican/config.yml`: `crash_detection`,
+  `detect_clean_exit_as_crash: true`), so a crash or a watchdog stop is restarted by Wings (the Docker
+  restart policy itself is `no`, Wings owns restarts). **Daily restart** 10:50 UTC (02:50 PST) with
+  in-game warnings at 10/5/1 min: `/root/atm11-daily-restart.sh` (root crontab), log
+  `/root/backups/atm11/restart.log`.
+- **Backups:** nightly 10:15 UTC, `/root/atm11-backup.sh` (root crontab): `save-off` + `save-all flush`,
+  tar of world, config, kubegroovy, defaultconfigs, local and the server/permission files, `save-on`;
+  7 kept in `/root/backups/atm11/` (~1 GB each), log `backup.log`. First archive 2026-12-30 17:57 UTC
+  (144 overworld region files). Full volume before the 1.0.0 move:
+  `/root/backups/atm11-volume-pre-1.0.0-20261228-1853.tar.gz`. Restore: stop the server, untar into the
+  volume (`-C /var/lib/pelican/volumes/c6266a6a-…`), `chown -R 999:999`, start.
+- **Monitoring:** AriPC `atm11-up.timer` (systemd user timer, every 5 min,
+  `~/Projects/multiforge-watch/atm11-up.sh`): a status ping of `atm11.nullsect0r.dev`; critical desktop
+  notification after 2 failed checks and one when it recovers; log
+  `~/.local/state/multiforge-watch/atm11-up.log`. `multiforge-watch.timer` (2 h) flags failed nightlies,
+  new PRs and new ATM11 pack releases.
+- **Update / rollback:** `/root/mf-scratch/update-live.sh <tag> <version>` (refuses with players online;
+  checksum-verified release updater; panel DB backup; `MULTIFORGE_VERSION` panel variable; waits for
+  `Done`). Rollback of MultiForge: run the release's `multiforge-update.sh` with `--rollback` in the
+  volume (the previous version is kept in `.multiforge-backup/`), or `update-live.sh` with the older tag.
+  Pack rollback: the pre-1.0.0 volume archive above.
+- **Load-test evidence:** 30 walking/building bots, 40 GB heap, same world: spread over six areas 7.16 TPS
+  (alpha.14 code, server thread −9% CPU vs alpha.13), clustered in one area 3.95 TPS; no crash, no
+  disconnects, no ownership violations, clean saves, GC pauses < 0.4 s, no full GC. Stock NeoForge 26.1.2.130
+  on the same world and bots: watchdog stop (60 s tick) before placement.
+
+### What Ari must do (OWNER-ONLY)
+1. **Real-player playtest**: join `atm11.nullsect0r.dev` with the ATM11 1.0.0 client (CurseForge/Prism,
+   same pack version), check: login and spawn, the MOTD and icon in the server list, chunk loading while
+   flying/elytra, a few machines (AE2 network, Mekanism-style multiblock if present, a Create contraption),
+   a dimension change (Nether/End, a modded dimension), a death and respawn, and `/neoforge tps` while 2+
+   players are in different areas. Report anything odd with the time.
+2. Decide view/simulation distance (10/10 now; 8/8 cuts per-player work ~35% if crowds gather).
+3. Decide the whitelist (`white-list=false` now) and who gets op (`ops.json`).
+4. If more cores can be given to LXC 60627, do it (spread play scales with cores).
+5. Announce the server to the Homies community once the playtest is good.
+
 ## Open work (updated 2026-12-28)
 
 ### Done since the list was written (agent items)
@@ -602,7 +658,7 @@ the latest nightly on main and port/26.1.2, and the newest ATM11 file on CurseFo
   `grep multiforge run.sh`, start through the panel (about 85 s to `Done`; a normal boot logs
   about 129 pre-existing ERROR lines from the pack).
 - **ATM11** on the Pelican panel (LXC 60627, panel + wings), server `c6266a6a`, egg
-  "MultiForge Modpack (26.1)", MultiForge 2.0.0-alpha.14 (since 2026-12-29), pack ServerFiles-1.0.0 (since 2026-12-28). Players
+  "MultiForge Modpack (26.1)", MultiForge 2.0.0 stable (since 2026-12-30), pack ServerFiles-1.0.0 (since 2026-12-28). Players
   join `atm11.nullsect0r.dev` through mc-router on the Proxy VM 60604
   (`/root/mc-router/routes-config.json`, not hot-reloaded: `docker restart mc-router`). Still open:
   a real-player playtest, MOTD and server icon.
