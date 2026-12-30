@@ -191,16 +191,24 @@ pin_refused "stock 1.21.1 server pinned to a 26.1.2 tag" 21.1.234 mc26.1.2-v2.0.
 pin_refused "26.1.2 server pinned to a 1.x tag" 26.1.2.129-multiforge-2.0.0-alpha.1 v1.12.4 "is a release for Minecraft 1.21"
 pin_refused "26.1.2 server pinned to another 26.x tag" 26.1.2.129-multiforge-2.0.0-alpha.1 mc26.3.0-v2.0.0-alpha.1 "is a release for Minecraft 26.3.0"
 pin_refused "26.1.2 server pinned to the retired tag format" 26.1.2.129-multiforge-2.0.0-alpha.1 v2.0.0-alpha.1 "not a MultiForge release tag"
+pin_refused "26.1.2 server pinned to a bare stable version" 26.1.2.129-multiforge-2.0.0-alpha.1 v2.0.0 "not a MultiForge release tag"
+pin_refused "1.21.1 server pinned to a stable 26.1.2 tag" 21.1.251-multiforge-1.12.4 mc26.1.2-v2.0.0 "is a release for Minecraft 26.1.2"
+pin_refused "a stable 26.1.2 tag that is a path" 26.1.2.129-multiforge-2.0.0-alpha.1 "mc26.1.2-v2.0.0/../x" "not a MultiForge release tag"
 pin_refused "26.1.2 server pinned to latest" 26.1.2.129-multiforge-2.0.0-alpha.1 latest "not a MultiForge release tag"
 pin_refused "1.21.1 server pinned to the retired tag format" 21.1.251-multiforge-1.12.4 v2.0.0-alpha.1 "not a MultiForge release tag"
 pin_refused "a tag that is a path" 26.1.2.129-multiforge-2.0.0-alpha.1 "mc26.1.2-v2.0.0-alpha.1/../x" "not a MultiForge release tag"
 pin_refused "a 1.x tag that is a path" 21.1.251-multiforge-1.12.3 "v1.12.4/../x" "not a MultiForge release tag"
 pin_url "26.1.2 server downloads its own tag" 26.1.2.129-multiforge-2.0.0-alpha.1 mc26.1.2-v2.0.0-alpha.2 25
 pin_url "fresh install downloads the pinned 26.1.2 tag" fresh mc26.1.2-v2.0.0-alpha.1 25
+pin_url "26.1.2 alpha server downloads a stable tag" 26.1.2.129-multiforge-2.0.0-alpha.14 mc26.1.2-v2.0.0 25
+pin_url "26.1.2 stable server downloads its next stable tag" 26.1.2.129-multiforge-2.0.0 mc26.1.2-v2.0.1 25
+pin_url "fresh install downloads a stable 26.1.2 tag" fresh mc26.1.2-v2.0.0 25
 pin_url "1.21.1 server downloads its own tag" 21.1.251-multiforge-1.12.3 v1.12.4 21
 passes "pinned, same line, 26.1.2" 26.1.2.129-multiforge-2.0.0-alpha.1 26.1.2 MF_VERSION=mc26.1.2-v2.0.0-alpha.2
+passes "pinned to a stable tag, same line, 26.1.2" 26.1.2.129-multiforge-2.0.0-alpha.14 26.1.2 MF_VERSION=mc26.1.2-v2.0.0
 passes "pinned, same line, 1.21.1" 21.1.251-multiforge-1.12.3 1.21.1 MF_VERSION=v1.12.4
 passes "pinned across lines with the explicit override" 21.1.251 26.1.2 "MF_VERSION=mc26.1.2-v2.0.0-alpha.1 MF_ALLOW_MINECRAFT_CHANGE=1"
 tag_mismatch "26.1.2 tag holding a 1.21.1 installer" mc26.1.2-v2.0.0-alpha.1 1.21.1
+tag_mismatch "stable 26.1.2 tag holding a 1.21.1 installer" mc26.1.2-v2.0.0 1.21.1
 tag_mismatch "1.x tag holding a 26.1.2 installer" v1.12.4 26.1.2
 echo "all Minecraft version guard checks passed"

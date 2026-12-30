@@ -78,15 +78,22 @@ accepts 2.0.0-alpha.1 26.1.2 mc26.1.2-v2.0.0-alpha.1 2.0.0-alpha.1
 accepts v2.0.0-alpha.1 26.1.2 mc26.1.2-v2.0.0-alpha.1 2.0.0-alpha.1
 accepts mc26.1.2-v2.0.0-alpha.1 26.1.2 mc26.1.2-v2.0.0-alpha.1 2.0.0-alpha.1
 accepts 2.1.3-alpha.12 26.1.2 mc26.1.2-v2.1.3-alpha.12 2.1.3-alpha.12
+accepts 2.0.0 26.1.2 mc26.1.2-v2.0.0 2.0.0
+accepts mc26.1.2-v2.0.0 26.1.2 mc26.1.2-v2.0.0 2.0.0
+accepts 2.4.11 26.1.2 mc26.1.2-v2.4.11 2.4.11
 
-for bad in "" latest LATEST v latest-alpha 1.12.4 v1.12.4 2.0.0 v2.0.0 2.0.0-beta.1 2.0.0-alpha 2.0.0-alpha.0 \
-    2.0.0-alpha.01 3.0.0-alpha.1 mc1.21.1-v1.12.4 mc26.1.1-v2.0.0-alpha.1 mc26.1.2-v1.12.4 mc26.1.2-vlatest \
-    mc26.1.2-v2.0.0 "2.0.0-alpha.1/../x" "2.0.0-alpha.1 " "mc26.1.2-v2.0.0-alpha.1/x"; do
+for bad in "" latest LATEST v latest-alpha 1.12.4 v1.12.4 v2.0.0 v2.1.3 2.0.0-beta.1 2.0.0-alpha 2.0.0-alpha.0 \
+    2.0.0-alpha.01 3.0.0-alpha.1 3.0.0 2.00.0 2.0 mc1.21.1-v1.12.4 mc26.1.1-v2.0.0-alpha.1 mc26.1.1-v2.0.0 \
+    mc26.1.2-v1.12.4 mc26.1.2-vlatest mc26.1.2-v2.0.0-beta.1 "2.0.0-alpha.1/../x" "2.0.0-alpha.1 " "2.0.0 " \
+    "2.0.0/../x" "mc26.1.2-v2.0.0-alpha.1/x" "mc26.1.2-v2.0.0/x"; do
     refuses "$bad" 26.1.2
 done
 refuses 2.0.0-alpha.1 1.21.1
 refuses 2.0.0-alpha.1 latest
 refuses 2.0.0-alpha.1 ""
+refuses 2.0.0 1.21.1
+refuses 2.0.0 latest
+refuses 2.0.0 ""
 
 # The rest of the script must use this block's URL, and nothing may follow `latest`.
 grep -qF 'curl -fsSL -o "${WORK}/${ASSET}" "${BASE}/${ASSET}"' "$WORK/script.sh" || fail "the installer is not downloaded from BASE"

@@ -30,7 +30,7 @@ jobs:
         # A tag pushed without the version bump shipped jars named for the tag
         # that reported the previous version. Each line releases only from its
         # own branches (.github/scripts/mf-line.sh): 1.x from main or
-        # release/1.21.x, mc26.1.2-v2.x alphas from port/26.1.2.
+        # release/1.21.x, mc26.1.2-v2.x (alpha or stable) from port/26.1.2.
         run: |
           set -euo pipefail
           .github/scripts/mf-patches-gate.sh
@@ -148,7 +148,7 @@ jobs:
           # Pelican Panel / Pterodactyl egg (v1.3.2 E.3). Kept at repo
           # root but attached to every release so panel users can grab
           # it from the release download page.
-          # Not on a prerelease line: this egg follows `latest`, which is 1.21.1.
+          # Not on the 26.x line (alpha or stable): this egg follows `latest`, which is 1.21.1.
           if [ "$MF_LINE" = 1.21 ]; then
               cp pelican-egg.json "$RELEASE_DIR/pelican-egg.json"
           fi
@@ -236,8 +236,9 @@ jobs:
                    "anything else refuses every mod. See docs/compatibility.md."
               exit 1
           fi
-          # A prerelease must report exactly the version in its tag.
-          if [ "$MF_PRERELEASE" = true ]; then
+          # A prerelease, and any release of a line that is never `latest` (26.1,
+          # alpha or stable), must report exactly the version in its tag.
+          if [ "$MF_PRERELEASE" = true ] || [ "$MF_MAKE_LATEST" = false ]; then
               case "$VER" in
                   *-multiforge-"$MF_RELEASE_VERSION") ;;
                   *) echo "::error::Fork version '$VER' does not end in -multiforge-$MF_RELEASE_VERSION"; exit 1 ;;
@@ -409,7 +410,7 @@ jobs:
 
             See [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/CHANGELOG.md) for what changed.
 
-      - name: Create prerelease (never `latest`)
+      - name: Create the 26.x release (never `latest`)
         if: env.MF_LINE != '1.21'
         uses: softprops/action-gh-release@v3
         with:
@@ -417,16 +418,18 @@ jobs:
           name: ${{ github.ref_name }}
           files: release/*
           draft: true
-          prerelease: true
+          # An -alpha.N tag is a prerelease; a stable mc26.1.2-v2.X.Y tag is not.
+          # Neither may become `latest` (the 1.21.1 line).
+          prerelease: ${{ env.MF_PRERELEASE == 'true' }}
           make_latest: "false"
           generate_release_notes: true
           # Every URL is pinned to this tag: `releases/latest` is the 1.21.1 line.
           body: |
             MultiForge ${{ github.ref_name }} for Minecraft 26.1.2 — GPL-3.0-only.
 
-            **Alpha. Do not use it on a world you cannot lose.** Loading a 1.21.1 world in
-            26.1.2 upgrades it permanently. This prerelease is never offered as an update to
-            1.21.1 servers.
+            ${{ env.MF_PRERELEASE == 'true' && '**Alpha. Do not use it on a world you cannot lose.**' || '**Stable release of the 26.1.2 line.** It is never GitHub''s `latest` release: that is the 1.21.1 line, so pin this version with `MF_VERSION`.' }}
+            Loading a 1.21.1 world in 26.1.2 upgrades it permanently. This release is never
+            offered as an update to 1.21.1 servers.
 
             **Install into a new, empty server directory** (Java 25):
 
@@ -447,12 +450,12 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        # Un-drafting must not promote a prerelease line to `latest`.
+        # Un-drafting must not promote a 26.x release, alpha or stable, to `latest`.
         run: |
           set -euo pipefail
           if [ "$MF_MAKE_LATEST" = false ]; then
               gh release edit "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" \
-                  --draft=false --prerelease --latest=false
+                  --draft=false --prerelease="$MF_PRERELEASE" --latest=false
           else
               gh release edit "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --draft=false
           fi

@@ -22,7 +22,7 @@
 # Afterwards start the server with `<jdk>/bin/java -Xmx8G -jar server.jar nogui`, on
 # Java 21 for Minecraft 1.21.1 and Java 25 for 26.1 (or ./run.sh, which refuses any
 # other Java). A 26.1 server must name its release, for example
-# MF_VERSION=mc26.1.2-v2.0.0-alpha.1: `latest` is always a 1.21.1 release. server.jar is replaced on every run; it launches whatever
+# MF_VERSION=mc26.1.2-v2.0.0 (or an alpha, mc26.1.2-v2.0.0-alpha.1): `latest` is always a 1.21.1 release. server.jar is replaced on every run; it launches whatever
 # run.sh names, and the installer rewrites run.sh to the new version.
 #
 # Leaves alone: config/ (multiforge-server.toml included), mods/, worlds,
@@ -30,7 +30,7 @@
 # in .multiforge-backup/.
 #
 # Environment:
-#   MF_VERSION   release tag to install (v1.8.0, or mc26.1.2-v2.0.0-alpha.1); it must be
+#   MF_VERSION   release tag to install (v1.8.0, mc26.1.2-v2.0.0 or mc26.1.2-v2.0.0-alpha.1); it must be
 #                for this server's Minecraft. Default: the latest release (1.21.1 only)
 #   MF_BASE_URL  where to download the release assets from, overriding GitHub
 #                (a directory URL; file:// works) — for testing and mirrors
@@ -203,7 +203,7 @@ mf_main() {
     if [ -n "${MF_VERSION:-}" ]; then
         tag_mc=$(tag_minecraft "$MF_VERSION")
         [ -n "$tag_mc" ] || fail "MF_VERSION='$MF_VERSION' is not a MultiForge release tag.
-       Nothing was changed. Use v1.X.Y for Minecraft 1.21.1, or mc26.1.2-v2.X.Y-alpha.N for 26.1.2."
+       Nothing was changed. Use v1.X.Y for Minecraft 1.21.1, or mc26.1.2-v2.X.Y (or mc26.1.2-v2.X.Y-alpha.N) for 26.1.2."
         if [ -n "$server_mc" ] && [ "$(line_of "$server_mc")" != "$(line_of "$tag_mc")" ] \
             && [ "${MF_ALLOW_MINECRAFT_CHANGE:-0}" != 1 ]; then
             fail "this server is on Minecraft $server_mc, but $MF_VERSION is a release for Minecraft $tag_mc.
@@ -215,7 +215,7 @@ mf_main() {
             26.*)
                 fail "this server is on Minecraft $server_mc, and the latest MultiForge release is for 1.21.1.
        Nothing was changed. Name a 26.x release: MF_VERSION=mc$server_mc-v<version>, for example
-       MF_VERSION=mc26.1.2-v2.0.0-alpha.1"
+       MF_VERSION=mc26.1.2-v2.0.0"
                 ;;
         esac
     fi

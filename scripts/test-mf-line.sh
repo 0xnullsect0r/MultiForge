@@ -34,6 +34,9 @@ accepts() {
     for want in "MF_LINE=$2" "MF_RELEASE_VERSION=$3" "MF_PRERELEASE=$4" "MF_MAKE_LATEST=$5"; do
         printf '%s\n' "$out" | grep -qxF "$want" || fail "$1: no $want in: $out"
     done
+    # The nightly picks its updater baseline with MF_TAG_REGEX: it must match every accepted tag.
+    regex=$(printf '%s\n' "$out" | sed -n 's/^MF_TAG_REGEX=//p')
+    printf '%s\n' "$1" | grep -qE "$regex" || fail "$1: does not match its own MF_TAG_REGEX $regex"
     echo "ok: accepts $1"
 }
 
@@ -61,20 +64,26 @@ accepts v1.0.0 1.21 1.0.0 false true
 accepts mc26.1.2-v2.0.0-alpha.1 26.1 2.0.0-alpha.1 true false
 accepts mc26.1.2-v2.0.0-alpha.12 26.1 2.0.0-alpha.12 true false
 accepts mc26.1.2-v2.3.10-alpha.2 26.1 2.3.10-alpha.2 true false
+# Stable 26.1 releases: not prereleases, and still never `latest`.
+accepts mc26.1.2-v2.0.0 26.1 2.0.0 false false
+accepts mc26.1.2-v2.3.10 26.1 2.3.10 false false
 
 for tag in \
     "" latest v2.0.0 v2.0.0-alpha.1 v1.12 v1.12.4-beta.1 v1.12.4-alpha.1 \
-    mc26.1.2 mc26.1.2-v2.0.0 mc26.1.2-v2.0.0-beta.1 mc26.1.2-v2.0.0-alpha \
+    mc26.1.2 mc26.1.2-v2 mc26.1.2-v2.0 mc26.1.2-v2.0.0-beta.1 mc26.1.2-v2.0.0-alpha mc26.1.2-v2.0.0- \
     mc26.1.2-v2.0.0-alpha.0 mc26.1.2-v2.0.0-alpha.01 mc26.1.2-v2.00.0-alpha.1 \
+    mc26.1.2-v2.00.0 mc26.1.2-v2.0.01 mc26.1.2-v3.0.0 mc26.1.1-v2.0.0 mc26.1.2-2.0.0 mc26.1.2-v2.0.0.1 \
     mc26.1.2-v1.12.4 mc26.1.2-v3.0.0-alpha.1 mc26.1.1-v2.0.0-alpha.1 mc26.1.3-v2.0.0-alpha.1 \
     mc1.21.1-v1.12.4 mc1.21.1-v2.0.0-alpha.1 MC26.1.2-v2.0.0-alpha.1 \
-    "mc26.1.2-v2.0.0-alpha.1 " mc26.1.2-v2.0.0-alpha.1-extra xmc26.1.2-v2.0.0-alpha.1; do
+    "mc26.1.2-v2.0.0-alpha.1 " mc26.1.2-v2.0.0-alpha.1-extra xmc26.1.2-v2.0.0-alpha.1 \
+    "mc26.1.2-v2.0.0 " mc26.1.2-v2.0.0-extra xmc26.1.2-v2.0.0 MC26.1.2-v2.0.0; do
     refuses "$tag"
 done
 
 # Only the 1.x line may ever become `latest`.
 bash "$LINE" --tag v1.12.4 | grep -qxF 'MF_RELEASE_BRANCHES=main release/1.21.x' || fail "1.x release branches changed"
 bash "$LINE" --tag mc26.1.2-v2.0.0-alpha.1 | grep -qxF 'MF_RELEASE_BRANCHES=port/26.1.2' || fail "26.1 release branch changed"
+bash "$LINE" --tag mc26.1.2-v2.0.0 | grep -qxF 'MF_RELEASE_BRANCHES=port/26.1.2' || fail "26.1 stable release branch changed"
 echo "ok: each line releases only from its own branches"
 
 gate absent false allow
