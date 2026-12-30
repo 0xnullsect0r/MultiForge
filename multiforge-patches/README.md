@@ -1,10 +1,10 @@
 # multiforge-patches
 
-> **Port status (`port/26.1.2`): every group ported, alpha only.** The `NN-*`
+> **Port status (`port/26.1.2`): every group ported and verified; stable from mc26.1.2-v2.0.0.** The `NN-*`
 > directories hold the 26.1.2 patch set. `spec-1.21.1/` holds the complete
 > 1.21.1 set, unapplied, as the specification.
-> `multiforge_patches_enabled=prerelease` in the fork's `gradle.properties` lets
-> this tree ship only as a GitHub prerelease; a stable release needs `true`.
+> `multiforge_patches_enabled=true` in the fork's `gradle.properties` (it was
+> `prerelease` through the alphas) lets this tree ship stable releases.
 >
 > | Group | 26.1.2 state |
 > |---|---|

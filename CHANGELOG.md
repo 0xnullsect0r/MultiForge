@@ -1,5 +1,41 @@
 # CHANGELOG
 
+## mc26.1.2-v2.0.0 — Minecraft 26.1.2, first stable release
+
+The first stable MultiForge for Minecraft 26.1.2 (NeoForge 26.1.2.130), the
+version All the Mods 11 runs on. It is the same code as `mc26.1.2-v2.0.0-alpha.14`;
+what changed is the verdict: the line is now verified and released as stable.
+It is still never GitHub's `latest` (that stays the 1.21.1 line), so pin it:
+
+```
+curl -fsSL https://github.com/0xnullsect0r/MultiForge/releases/download/mc26.1.2-v2.0.0/multiforge-update.sh | MF_VERSION=mc26.1.2-v2.0.0 JAVA_HOME=/path/to/jdk-25 sh
+```
+
+Loading a 1.21.1 world in 26.1.2 upgrades it permanently; the updater refuses
+to cross Minecraft versions. Needs Java 25.
+
+### What has been tested
+
+- Every required GameTest (NeoForge's suite and MultiForge's), with every region
+  on a worker, in hybrid and in strict mode, in CI on every change.
+- The vanilla-parity gate (a fixed-seed world on stock NeoForge and on MultiForge
+  at 1 and 4 workers, terrain compared chunk by chunk) in every release nightly,
+  plus 40 extra local comparisons on fresh seed worlds: no difference.
+- All the Mods 11 **1.0.0** on an 8-core server (Pelican), 40 GB heap, 30
+  walking and building protocol bots: boots with no mixin injection failure; no
+  crash, no disconnects, no ownership violations, clean saves; GC pauses under
+  0.4 s and no full GC; 7.2 TPS with the players spread over six areas. Stock
+  NeoForge on the same world and bots was stopped by its watchdog (a 60-second
+  tick) before the bots had spread out.
+
+### Known limits
+
+- Players crowded into one area share one region, so one thread does their
+  work: about 4 TPS with 30 players in one area on 8 cores (stock NeoForge does
+  not survive that load). Spread-out players scale with cores.
+- No client debug mod: `multiforge-client` is not ported to 26.1.2.
+- Not yet run with real players.
+
 ## mc26.1.2-v2.0.0-alpha.14 — Minecraft 26.1.2
 
 **Still alpha. Not for important worlds.** Use it only on a world you can lose.

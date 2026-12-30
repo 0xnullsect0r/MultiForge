@@ -19,6 +19,7 @@ MultiForge keeps Vanilla's and NeoForge's methods intact, so mixins into them ap
 | Pack | Status | Detail |
 |---|---|---|
 | **Mod sample** (17 jars, below) | ✅ Boots, ticks at 20 TPS | Same result as stock NeoForge 21.1.251 on the same jars. |
+| **All the Mods 11 1.0.0** (26.1.2 line) | ✅ Supported from mc26.1.2-v2.0.0 | NeoForge 26.1.2.130, 310 server mods: boots with no mixin injection failure. 30-player bot soaks on an 8-core server with a 40 GB heap: no crash, no ownership violation, clean saves; ~7 TPS with players spread out, ~4 TPS with all of them in one area (stock NeoForge was stopped by its watchdog under the same load). Give the server 48 GB of panel memory. |
 | **All the Mods 10** | ⏳ Not re-run since the rebase | The v1.5.0 boot failed only on dependency ranges (117 refused). All 192 declared ranges are satisfied by 21.1.251. A full boot needs the pack's server files, which this project's CI cannot download (CurseForge blocks automated access); run it with `./gradlew :multiforge-bench:atm10 -PmodpackDir=<unpacked server files>` (or `-PmodpackUrl=<zip> -PmodpackSha256=<hex>`). |
 | **Create-based packs** | ✅ Create loads | `create` 6.0.10 (needs 21.1.219) is in the sample below. |
 | **Vanilla + NeoForge, no mods** | ✅ Boots | Installer-built server reaches `Done` and ticks at 20 TPS. |
