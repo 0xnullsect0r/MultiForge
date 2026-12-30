@@ -113,11 +113,15 @@ jobs:
           else
               # Not this tree's own version: an update to the same version keeps no
               # rollback point, so it could not exercise the rollback checks.
+              # sort -V puts mc26.1.2-v2.0.0 below its own -alpha.N tags, so a stable
+              # tag sorts under the key "<tag>-zz", above its alphas.
               TREE_VERSION=$(sed -n 's/^version=//p' gradle.properties)
               BASELINE_TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 \
                   --exclude-drafts --json tagName --jq '.[].tagName' \
                   | { grep -E "$MF_TAG_REGEX" || true; } \
-                  | { grep -vF -x "mc26.1.2-v$TREE_VERSION" || true; } | sort -V | tail -n 1)
+                  | { grep -vF -x "mc26.1.2-v$TREE_VERSION" || true; } \
+                  | awk '{ k = $0; if (k ~ /^mc[^-]*-v[^-]*$/) k = k "-zz"; print k "\t" $0 }' \
+                  | sort -V | tail -n 1 | cut -f 2)
               if [ -z "$BASELINE_TAG" ]; then
                   echo "::notice::no earlier published $MF_LINE release; skipping the updater check"
                   exit 0

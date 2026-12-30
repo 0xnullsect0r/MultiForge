@@ -20,9 +20,10 @@
 #
 # A 26.x build must never become GitHub's "latest" release: old updaters and
 # imported eggs follow `latest`, and would move a 1.21.1 world to 26.x. So that
-# line releases only as `mc26.1.2-v2.X.Y-alpha.N` prereleases with
-# MF_MAKE_LATEST=false. --tag also prints MF_RELEASE_VERSION, the version inside
-# the tag, which must equal the tree's `version` and names the release assets.
+# line releases as `mc26.1.2-v2.X.Y-alpha.N` prereleases or as stable
+# `mc26.1.2-v2.X.Y` releases, always with MF_MAKE_LATEST=false. --tag also
+# prints MF_RELEASE_VERSION, the version inside the tag, which must equal the
+# tree's `version` and names the release assets, and MF_PRERELEASE for the tag.
 
 set -euo pipefail
 
@@ -39,17 +40,19 @@ MF_MAKE_LATEST=true
 EOF
 }
 
+# line_261 <MF_PRERELEASE>: true for an alpha tag and for --tree (a tree may be
+# unproven), false for a stable tag. Never `latest` either way.
 line_261() {
     cat <<'EOF'
 MF_LINE=26.1
 MF_TREE=upstream/neoforge-26.1.2
 MF_JAVA=25
-MF_TAG_REGEX=^mc26\.1\.2-v2\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-alpha\.[1-9][0-9]*$
+MF_TAG_REGEX=^mc26\.1\.2-v2\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-alpha\.[1-9][0-9]*)?$
 MF_RELEASE_BRANCHES=port/26.1.2
 MF_FORK_VERSION_REGEX=^26\.1\.2\.[0-9]+-multiforge-2\.
-MF_PRERELEASE=true
-MF_MAKE_LATEST=false
 EOF
+    echo "MF_PRERELEASE=$1"
+    echo "MF_MAKE_LATEST=false"
 }
 
 usage() {
@@ -61,15 +64,16 @@ usage() {
 case "$1" in
     --tag)
         [ $# -eq 2 ] || usage
-        alpha_261='^mc26\.1\.2-v(2\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-alpha\.[1-9][0-9]*)$'
+        tag_261='^mc26\.1\.2-v(2\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-alpha\.[1-9][0-9]*)?)$'
         if [[ "$2" =~ ^v1\.[0-9]+\.[0-9]+$ ]]; then
             line_121
             echo "MF_RELEASE_VERSION=${2#v}"
-        elif [[ "$2" =~ $alpha_261 ]]; then
-            line_261
-            echo "MF_RELEASE_VERSION=${BASH_REMATCH[1]}"
+        elif [[ "$2" =~ $tag_261 ]]; then
+            version=${BASH_REMATCH[1]}
+            if [ -n "${BASH_REMATCH[4]}" ]; then line_261 true; else line_261 false; fi
+            echo "MF_RELEASE_VERSION=$version"
         else
-            echo "::error::tag '$2' matches no release line (v1.X.Y, or mc26.1.2-v2.X.Y-alpha.N)" >&2
+            echo "::error::tag '$2' matches no release line (v1.X.Y, mc26.1.2-v2.X.Y or mc26.1.2-v2.X.Y-alpha.N)" >&2
             exit 1
         fi
         ;;
@@ -78,7 +82,7 @@ case "$1" in
         mc=$(sed -n 's/^minecraftVersion=//p' "$dir/gradle.properties")
         case "$mc" in
             1.21.1) line_121 ;;
-            26.1.2) line_261 ;;
+            26.1.2) line_261 true ;;
             *)
                 echo "::error::no release line for minecraftVersion='$mc'" >&2
                 exit 1
