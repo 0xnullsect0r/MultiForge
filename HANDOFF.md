@@ -529,8 +529,31 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   **`ServerChunkCache.tickChunks` 20% on the server thread** (suspect: the 15×15 forceloaded base or other
   chunks ticked outside the regions, investigate first), `handleMovePlayer` 17% (tracking 10%), spawning 7%,
   waypoints 4%. The busiest worker (the base region): entity ticks 42%, spawning 31%, hoppers 9%.
-  **Next:** find why chunk ticking runs on the server thread (`region-tick.no-regionizer-inline` probes; the
-  forceloaded base), fix, re-run the same soak; then cut the serial-lane events of that run.
+  Server-thread breakdown under `tickChunks`: Vanilla's `collectSpawningChunks` (~10%) and
+  `NaturalSpawner.createState`, plus MultiForge's queueing of region chunk ticks/spawning; the chunk ticks
+  themselves already run in the regions. The 24% `DispatchingEventBus` was mostly **deferred posts: 1.87M**,
+  of them **641k MFFS `SetBlockEvent` with no listener at all** (no projectors in the world).
+- **Fix #254 (port) → mc26.1.2-v2.0.1:** a deferred event with no installed listener is posted in place (it
+  does nothing) instead of being queued for the server thread; cached per event class like `needsSerialLane`.
+  Unit test `aDeferredEventWithNoListenerIsNotQueued`. Released as **mc26.1.2-v2.0.1** (#255, tag 1c435f0a,
+  release nightly 52878123841, release run 52882074357, stable, `latest` still v1.14.7):
+  https://github.com/0xnullsect0r/MultiForge/releases/tag/mc26.1.2-v2.0.1. **Live server on v2.0.1** since
+  02:20:23 UTC 2026-12-31 (`Done`, 0 injection failures, 24 ERROR lines of pack noise).
+- **60-min soak on the fix** (`soak60e`, 01:12-02:12 UTC, same scenario, mob pen reset to 300): TPS per 5-min
+  window 10.71, 15.32, 17.95, 15.27, 13.28, 13.36, 13.91, 15.25, 13.76, 18.17, 18.92, 19.58 (**mean ≈15.5**;
+  mean MSPT 45.6-84.7 ms, p99 89-152 ms, peak 3.7 s in one window), vs the baseline's 9.99, 8.56, 7.98, 11.54,
+  14.04; 12/12 players for the hour, 0 disconnects, **0 ownership violations, 0 crashes**, 1 region overrun,
+  ~7,400 blocks placed and broken, RSS 22-28 GiB, CPU 2-5 of 8 cores, network ~2 MB/min in / 2 MB/min out,
+  GC 514 pauses, mean 78 ms, p99 364 ms, max 439 ms, no full GC. New ERROR lines only pack noise (Witchery
+  attachments, one worldgen block entity). **Verdict against the bar (TPS ≥ 19 sustained, worst window ≥ 17):
+  FAIL** for this synthetic worst case (1,800 hoppers + 1,000 item entities every 90 s + 300 mobs + 225
+  force-loaded chunks + 12 players), although stable; it reached 18-19.6 TPS in the last 15 minutes as the
+  base settled. Remaining server-thread cost after the fix: mods' own server/player tick handlers ~29% of it
+  (Thaumaturge `AuraTickHandler.onServerTick` the largest, then Iron Jetpacks, FTB Quests, JourneyMap,
+  KubeGroovy), Vanilla chunk management and spawn-candidate collection ~26%, player movement ~12%. Those run
+  on the server thread on stock too; the region workers stay ~70% idle.
+- **Pregeneration to r4000** started on the live server 2026-12-31 02:3x UTC (Chunky, ~2.3 h left at
+  22 chunks/s); check with `chunky progress`.
 
 ### What Ari must do (OWNER-ONLY)
 1. **Real-player playtest**: join `atm11.nullsect0r.dev` with the ATM11 1.0.0 client (CurseForge/Prism,
@@ -695,7 +718,7 @@ the latest nightly on main and port/26.1.2, and the newest ATM11 file on CurseFo
   `grep multiforge run.sh`, start through the panel (about 85 s to `Done`; a normal boot logs
   about 129 pre-existing ERROR lines from the pack).
 - **ATM11** on the Pelican panel (LXC 60627, panel + wings), server `c6266a6a`, egg
-  "MultiForge Modpack (26.1)", MultiForge 2.0.0 stable (since 2026-12-30), pack ServerFiles-1.0.0 (since 2026-12-28). Players
+  "MultiForge Modpack (26.1)", MultiForge 2.0.1 stable (since 2026-12-31), pack ServerFiles-1.0.0 (since 2026-12-28). Players
   join `atm11.nullsect0r.dev` through mc-router on the Proxy VM 60604
   (`/root/mc-router/routes-config.json`, not hot-reloaded: `docker restart mc-router`). Still open:
   a real-player playtest, MOTD and server icon.
