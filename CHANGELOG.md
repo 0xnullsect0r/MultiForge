@@ -1,5 +1,24 @@
 # CHANGELOG
 
+## mc26.1.2-v2.0.3 — Minecraft 26.1.2
+
+Pin it with `MF_VERSION=mc26.1.2-v2.0.3` (the 26.1.2 line is never GitHub's `latest`):
+
+```
+curl -fsSL https://github.com/0xnullsect0r/MultiForge/releases/download/mc26.1.2-v2.0.3/multiforge-update.sh | MF_VERSION=mc26.1.2-v2.0.3 JAVA_HOME=/path/to/jdk-25 sh
+```
+
+- **Players tick in their region by default.** Each player's tick now runs on
+  the thread of the region that owns it, which takes a large share of the
+  server thread's work off it. In a 60-minute All the Mods 11 soak with 10
+  players on modded bases, the average went from 16.8 TPS (v2.0.2) to
+  20.0 TPS, and the mean tick time dropped from 51 ms to 18 ms (#261).
+- **Mods' player-tick handlers keep one thread.** `PlayerTickEvent`
+  listeners run on the server thread's serial lane unless they have been
+  audited as region-safe (Iron Jetpacks' has been). FTB Quests' handler, which
+  crashed when it ran on several region threads at once, is safe now (#261).
+  `-Dmultiforge.regionPlayerTicks=false` restores server-thread player ticks.
+
 ## mc26.1.2-v2.0.2 — Minecraft 26.1.2
 
 Pin it with `MF_VERSION=mc26.1.2-v2.0.2` (the 26.1.2 line is never GitHub's `latest`):
