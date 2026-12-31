@@ -620,6 +620,24 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   (crops, bees, mobs), then 19-20.
 - **Live server on v2.0.2** after the soak (`update-live.sh`), whitelist `nullsect0r` only, view/sim 8.
 
+### Region player ticks on (2026-12-31, mc26.1.2-v2.0.3): the TPS bar is met
+- **#261 (port):** `PlayerTickEvent$Pre/Post` lost their blanket REGION mapping in `EventTypeDomainMap`, so
+  unaudited listeners (FTB Quests, KubeGroovy, …) run on the serial lane. Iron Jetpacks' `PlayerTickHandler`, the
+  costliest one, is `audited` (it touches the player, the player's jetpack and energy through a per-thread
+  transfer `Transaction`, and InputHandler key state written outside the region phase). Region player ticks are
+  **on by default**; `-Dmultiforge.regionPlayerTicks=false` turns them off. Released as mc26.1.2-v2.0.3 (#262, nightly 52926838162 green, release run 52931379340; stable, `latest` still v1.14.7). Live server updated to 2.0.3 (Done 08:44:08 UTC), whitelist `nullsect0r` only.
+- **60-min soak, 10 players, 10 mod bases (`modsoak10f`, same world and 24 GB heap as `modsoak10d`):** TPS per
+  4.6-min window 20.00, 20.00, 19.48, 20.00 ×10: **average 19.96**, first 30 min 19.91, lowest window 19.48;
+  mean MSPT 17.9 ms (v2.0.2: 50.7), worst p99 72 ms; 0 crashes, 0 disconnects, 0 kicks, 0 "moved wrongly"/
+  "too quickly"/floating; bots 6,180 placed = 6,180 broken, 4 position corrections; GC max pause 129 ms.
+- **Still over ~200 ms: the autosave tick.** Window maxima 87-1,315 ms; the one window without an autosave peaked
+  at 87 ms. JFR: Vanilla's 5-minute `saveAllChunks` (`PersistentEntitySectionManager.autoSave`,
+  `SavedDataStorage.collectDirtyTagsToSave`, chunk serialisation) plus, once after start, FTB Quests rewriting all
+  71 chapter files (~460 ms, `FTBQuestsEventHandler.onWorldSaved`). Stock NeoForge does the same; fixing it means
+  spreading Vanilla's autosave over ticks (a parity-sensitive change to the save path, not done).
+- Scratch helpers on Pelican: `mod-soak10.sh` now links `unix_args.txt` to the newest installed build (it had been
+  hard-wired to 2.0.1), `longticks.py` (server-thread stretches without idle, from a JFR sample dump).
+
 ### What Ari must do (OWNER-ONLY)
 1. **Real-player playtest**: join `atm11.nullsect0r.dev` with the ATM11 1.0.0 client (CurseForge/Prism,
    same pack version), check: login and spawn, the MOTD and icon in the server list, chunk loading while
