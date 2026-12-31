@@ -497,14 +497,51 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   disconnects, no ownership violations, clean saves, GC pauses < 0.4 s, no full GC. Stock NeoForge 26.1.2.130
   on the same world and bots: watchdog stop (60 s tick) before placement.
 
+### Launch settings and the production load test (2026-12-30/31)
+- **Applied to the live server** (backups `/root/backups/atm11-{server.properties,ops.json,whitelist.json}.*`):
+  `view-distance=8`, `simulation-distance=8`, `white-list=true`, `enforce-whitelist=true`,
+  `max-tick-time=180000` (was 60000), whitelist + op level 4: `nullsect0r` (Ari, UUID 735b2d1b-6116-4f5c-93cd-4f6a1a26c9ba,
+  taken from the Conquest server's ops.json on the same node). Add players with `whitelist add <name>`.
+- **Load test** (`/root/mf-scratch/soak-prod.sh` builds the scenario, `soak-loop-walk.sh` measures; scratch copy
+  of the production volume in `/root/mf-scratch/atm11-soak`, mc26.1.2-v2.0.0, 40 GB heap, view/sim 8): 12
+  protocol bots in 3 groups (walking, building), a base at (0,600) with a 15×15-chunk forceload, 900 chests +
+  1,800 chained hoppers fed with 1,000 item entities every 90 s, 300 persistent mobs in a pen, an AE2
+  controller + creative energy cell + 400 molecular assemblers (ATM11 1.0.0 has AE2 and Powah, no Create or
+  Mekanism; `ae2:fluix_glass_cable` is not the block id, so the assemblers are not networked). Every 5 min:
+  `multiforge tickstats` (TPS, mean/p50/p95/p99/max MSPT), `docker stats` (CPU, RSS, network), error,
+  exception, violation, overrun and disconnect counts; results `/root/mf-scratch/results/soak60*.txt`.
+  **Pass/fail:** TPS ≥ 19 sustained (worst 5-min window ≥ 17) with 12 players, peak MSPT < 1 s outside
+  chunk-generation spikes, 0 crashes, 0 ownership violations, 0 disconnects.
+- **Findings so far:** with 4 "explorers" teleported 1,500-4,000 blocks every 45 s, and then flown by 45-block
+  `/tp` steps at ~15 blocks/s into terrain beyond the pregenerated r2500, the **watchdog stopped the server
+  twice** (crash reports `crash-2026-12-30_23.59.55`, `crash-2026-12-31_00.16.47`): the server thread waits in
+  `ServerChunkCache.getChunk` for a teleport destination that must be generated synchronously, behind the
+  explorers' generation queue; all region workers idle. A `/tp` forces that synchronous load (stock does the
+  same, see above); players moving by packets do not. Window w2 of the first run (teleports): p50 55.8 ms,
+  mean 280.8 ms, max 49.4 s, 12/12 connected, 0 violations. Consequences for production: `max-tick-time`
+  raised to 180 s (an op `/tp` far into unexplored land no longer kills the server); pregenerate further
+  (Chunky r4000, started on the live server after the test, ~12 h at ~20 chunks/s on 8 cores).
+- **Walking soak (no teleports), mc26.1.2-v2.0.0, `atm11-soak4.service`, started 00:36 UTC, 60 min**, results
+  `/root/mf-scratch/results/soak60d.txt`. Window 1: **9.99 TPS** (mean 89.8 ms, p50 84.8, p99 163.4, max
+  244 ms), 12/12 players, CPU 228% of 800%, RSS 22.8 GiB, net 25 MB in / 82 MB out per 5 min, 0 violations,
+  0 disconnects, 1 overrun: **fails the TPS ≥ 19 bar.** 60-s JFR: the server thread is the bottleneck
+  (parked 0.7 s of 60; region workers parked 37-48 s): `DispatchingEventBus` 24% (serial-lane mod events),
+  **`ServerChunkCache.tickChunks` 20% on the server thread** (suspect: the 15×15 forceloaded base or other
+  chunks ticked outside the regions, investigate first), `handleMovePlayer` 17% (tracking 10%), spawning 7%,
+  waypoints 4%. The busiest worker (the base region): entity ticks 42%, spawning 31%, hoppers 9%.
+  **Next:** find why chunk ticking runs on the server thread (`region-tick.no-regionizer-inline` probes; the
+  forceloaded base), fix, re-run the same soak; then cut the serial-lane events of that run.
+
 ### What Ari must do (OWNER-ONLY)
 1. **Real-player playtest**: join `atm11.nullsect0r.dev` with the ATM11 1.0.0 client (CurseForge/Prism,
    same pack version), check: login and spawn, the MOTD and icon in the server list, chunk loading while
    flying/elytra, a few machines (AE2 network, Mekanism-style multiblock if present, a Create contraption),
    a dimension change (Nether/End, a modded dimension), a death and respawn, and `/neoforge tps` while 2+
    players are in different areas. Report anything odd with the time.
-2. Decide view/simulation distance (10/10 now; 8/8 cuts per-player work ~35% if crowds gather).
-3. Decide the whitelist (`white-list=false` now) and who gets op (`ops.json`).
+2. View/simulation distance are now 8/8 and the whitelist is on with you (`nullsect0r`) as the only op:
+   change them if you want, and `whitelist add` the players for launch.
+3. Proxmox: LXC 60627 is not on `proxmox-host` (a one-node cluster); if the host it is on has spare cores,
+   give it more (spread play scales with cores).
 4. If more cores can be given to LXC 60627, do it (spread play scales with cores).
 5. Announce the server to the Homies community once the playtest is good.
 
