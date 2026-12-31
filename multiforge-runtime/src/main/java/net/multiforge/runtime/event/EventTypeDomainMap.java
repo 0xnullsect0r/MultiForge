@@ -293,8 +293,11 @@ public final class EventTypeDomainMap {
         put("net.neoforged.neoforge.event.tick.ServerTickEvent$Post", DispatchDomainKind.GLOBAL);
         put("net.neoforged.neoforge.event.tick.EntityTickEvent$Pre", DispatchDomainKind.REGION);
         put("net.neoforged.neoforge.event.tick.EntityTickEvent$Post", DispatchDomainKind.REGION);
-        put("net.neoforged.neoforge.event.tick.PlayerTickEvent$Pre", DispatchDomainKind.REGION);
-        put("net.neoforged.neoforge.event.tick.PlayerTickEvent$Post", DispatchDomainKind.REGION);
+        // PlayerTickEvent: no blanket REGION entry. Players tick in their region
+        // (ServerGamePacketListenerImpl.mfTickPlayerInRegion), and mods' player-tick
+        // listeners assume one thread: FTB Quests' ServerQuestFile.withPlayerContext pushes
+        // and pops a shared ArrayDeque and crashed an All the Mods 11 soak when it ran on
+        // several region threads. Unaudited listeners take the serial lane (audited below).
 
         // Entity lifecycle + combat.
         put("net.neoforged.neoforge.event.entity.EntityJoinLevelEvent", DispatchDomainKind.REGION);
@@ -504,6 +507,14 @@ public final class EventTypeDomainMap {
                 "dev.sterner.witchery.feature.affliction.vampire.VampireEventHandler",
                 "dev.sterner.witchery.feature.affliction.werewolf.WerewolfEventHandler",
                 "dev.sterner.witchery.feature.infusion.InfusionEventHandler");
+        // Iron Jetpacks PlayerTickHandler (PlayerTickEvent$Pre): the player's own jetpack
+        // (equipped stack, its energy through a NeoForge transfer Transaction, which is per
+        // thread), the player's movement and fall-flying, and InputHandler's key-state map,
+        // written by packet handling on the server thread outside the region phase. The
+        // costliest player-tick listener in an ATM11 soak.
+        audited(
+                "net.neoforged.neoforge.event.tick.PlayerTickEvent$Pre",
+                "com.blakebr0.ironjetpacks.handler.PlayerTickHandler");
         // Lionfishapi EntityMixin.fluidCollision: the entity standing on a fluid.
         audited(
                 "com.github.L_Ender.lionfishapi.server.event.StandOnFluidEvent",
