@@ -1,5 +1,25 @@
 # CHANGELOG
 
+## mc26.1.2-v2.0.2 — Minecraft 26.1.2
+
+Pin it with `MF_VERSION=mc26.1.2-v2.0.2` (the 26.1.2 line is never GitHub's `latest`):
+
+```
+curl -fsSL https://github.com/0xnullsect0r/MultiForge/releases/download/mc26.1.2-v2.0.2/multiforge-update.sh | MF_VERSION=mc26.1.2-v2.0.2 JAVA_HOME=/path/to/jdk-25 sh
+```
+
+- **Lootr chests no longer crash the server.** Lootr looks up per-player loot
+  data in a level-wide map on every chest tick, and two regions doing that at
+  once crashed an All the Mods 11 soak ("Ticking block entity",
+  `ConcurrentModificationException`). Lootr's block entities now tick on the
+  server thread after the regions, like Mekanism's (#258).
+- **Less natural-spawning work on the server thread.** Each region builds its
+  own spawn state on its own thread; the result is the same (#258).
+- **Players can tick in their region (off by default).**
+  `-Dmultiforge.regionPlayerTicks=true` runs each player's tick in the region
+  that owns it. It stays off: with it on, FTB Quests' player-tick handler,
+  which assumes one thread, crashed an All the Mods 11 soak (#258).
+
 ## mc26.1.2-v2.0.1 — Minecraft 26.1.2
 
 Pin it with `MF_VERSION=mc26.1.2-v2.0.1` (the 26.1.2 line is never GitHub's `latest`):
