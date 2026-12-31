@@ -397,6 +397,32 @@ class DispatchingEventBusTest {
     }
 
     @Test
+    void aDeferredEventWithNoListenerIsNotQueued() {
+        RecordingDispatchExecutor executor = new RecordingDispatchExecutor();
+        DispatchingEventBus bus = new DispatchingEventBus(BusBuilder.builder().build(), executor);
+        SerialLane.bind(new Thread(() -> {}, "test-lane"));
+        try {
+            EventTypeDomainMap.registerDeferred(TestEvent.class.getName());
+            long before = ProbeRegistry.get("event.dispatch.deferred");
+            // Nobody listens: posted in place, nothing left for the server thread.
+            OwnerToken.runAs(OwnerToken.forRegion(3L), () -> bus.post(new TestEvent()));
+            assertThat(ProbeRegistry.get("event.dispatch.deferred")).isEqualTo(before);
+
+            // A listener arrives: the next post is deferred again.
+            InstanceListener listener = new InstanceListener();
+            bus.register(listener);
+            OwnerToken.runAs(OwnerToken.forRegion(3L), () -> bus.post(new TestEvent()));
+            assertThat(listener.calls.get()).isZero();
+            assertThat(ProbeRegistry.get("event.dispatch.deferred")).isEqualTo(before + 1);
+            SerialLane.drainDeferred();
+            assertThat(listener.calls.get()).isEqualTo(1);
+        } finally {
+            SerialLane.unbind();
+            EventTypeDomainMap.resetForTesting();
+        }
+    }
+
+    @Test
     void aDeferredModsListenerIsLeftForTheServerThreadWithoutWaiting() {
         RecordingDispatchExecutor executor = new RecordingDispatchExecutor();
         DispatchingEventBus bus = new DispatchingEventBus(BusBuilder.builder().build(), executor);
