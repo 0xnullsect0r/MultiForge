@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## mc26.1.2-v2.0.1 — Minecraft 26.1.2
+
+Pin it with `MF_VERSION=mc26.1.2-v2.0.1` (the 26.1.2 line is never GitHub's `latest`):
+
+```
+curl -fsSL https://github.com/0xnullsect0r/MultiForge/releases/download/mc26.1.2-v2.0.1/multiforge-update.sh | MF_VERSION=mc26.1.2-v2.0.1 JAVA_HOME=/path/to/jdk-25 sh
+```
+
+- **No more no-op events queued for the server thread.** An event MultiForge
+  runs on the server thread after the regions (MFFS's block-change event, for
+  example) was queued even when nothing listened to it. MFFS posts it for every
+  block set in the world, so a world without force-field projectors still
+  queued every block change: 641,000 in 20 minutes of a 12-player All the Mods
+  11 soak. Such an event now runs in place, where it does nothing (#254).
+
 ## mc26.1.2-v2.0.0 — Minecraft 26.1.2, first stable release
 
 The first stable MultiForge for Minecraft 26.1.2 (NeoForge 26.1.2.130), the
