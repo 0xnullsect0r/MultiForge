@@ -84,6 +84,33 @@ public final class EntityTickRunnerBridge implements EntityTickRunner {
         } finally {
             net.multiforge.neoforge.world.EntityActivation.endRegion();
         }
+        if (REGION_PLAYER_TICKS) tickPlayersForRegion(level, region.id().value());
+    }
+
+    /**
+     * {@code -Dmultiforge.regionPlayerTicks=true}: tick players in their region. Off by default:
+     * PlayerTickEvent listeners then run on several region threads at once, and mods assume
+     * one thread (FTB Quests' ServerQuestFile.withPlayerContext pushes and pops a shared
+     * ArrayDeque and crashed an All the Mods 11 soak with NoSuchElementException).
+     */
+    private static final boolean REGION_PLAYER_TICKS = "true".equalsIgnoreCase(System.getProperty("multiforge.regionPlayerTicks", "false"));
+
+    /**
+     * The connection's player tick (ServerGamePacketListenerImpl.tickPlayer: doTick and the
+     * movement checks around it) for the players standing in this region, after its entities,
+     * as Vanilla runs it after the level's entities. A player with a container open keeps
+     * the server-thread tick this time: the container may belong to another region.
+     */
+    private void tickPlayersForRegion(ServerLevel level, long regionId) {
+        int tick = server.getTickCount();
+        for (net.minecraft.server.level.ServerPlayer player : java.util.List.copyOf(level.players())) {
+            if (player.connection == null || player.hasDisconnected() || player.isRemoved()) continue;
+            if (player.containerMenu != player.inventoryMenu) continue;
+            net.minecraft.world.level.ChunkPos pos = player.chunkPosition();
+            if (RegionizedTickCoordinator.regionIdAt(level, pos.x(), pos.z()) != regionId) continue;
+            net.multiforge.runtime.diagnostics.ProbeRegistry.bump("region-tick.players");
+            player.connection.mfTickPlayerInRegion(tick);
+        }
     }
 
     private ServerLevel resolveLevel(WorldRef world) {

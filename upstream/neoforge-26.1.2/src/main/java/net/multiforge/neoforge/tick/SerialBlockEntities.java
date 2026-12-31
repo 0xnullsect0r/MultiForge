@@ -25,7 +25,10 @@ import org.jetbrains.annotations.ApiStatus;
  * append to a per-type {@code ArrayDeque} in {@code MultiblockManager.markTicked}, and
  * its transmitters rebuild shared networks. On parallel region workers that state is
  * corrupted; the deque grew until the server died with {@code OutOfMemoryError:
- * Requested array size exceeds VM limit}.
+ * Requested array size exceeds VM limit}. Lootr's chests (all of them extend its
+ * {@code noobanidus.mods.lootr} block entities) look up per-player data in an unsynchronised
+ * level-wide {@code HashMap} ({@code DataStorage.getSectionSavedData}) on every tick, which
+ * crashed an All the Mods 11 soak with a {@code ConcurrentModificationException}.
  *
  * <p>A block entity is serial when its class or a superclass is in one of the packages of
  * {@code -Dmultiforge.serialBlockEntityPackages} (comma-separated name prefixes, default
@@ -35,7 +38,7 @@ import org.jetbrains.annotations.ApiStatus;
 @ApiStatus.Internal
 public final class SerialBlockEntities {
     public static final String PROPERTY = "multiforge.serialBlockEntityPackages";
-    static final String DEFAULT_PACKAGES = "mekanism.";
+    static final String DEFAULT_PACKAGES = "mekanism.,noobanidus.mods.lootr.";
 
     private static volatile List<String> packages = parse(System.getProperty(PROPERTY, DEFAULT_PACKAGES));
     private static final Map<Class<?>, Boolean> CACHE = new ConcurrentHashMap<>();
