@@ -592,6 +592,34 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
   region (~17%); a mixin that runs Thaumaturge's aura balancing per region (~7%). Movement handling (~16%) stays
   on the server thread with packet processing.
 
+### Tick-model cycle (Ari-approved, 2026-12-31): spawn state per region, region player ticks, Lootr crash
+- **#258 (port), released as mc26.1.2-v2.0.2** (#259, tag 84d59583, release nightly 52907674201 green, release run
+  52912206163; https://github.com/0xnullsect0r/MultiForge/releases/tag/mc26.1.2-v2.0.2; stable, `latest` still v1.14.7):
+  1. **Per-region spawn state:** each region builds its own `NaturalSpawner.createState` + categories on its worker
+     (`ServerChunkCache.mfPrepareSpawnState`, lazily before its first spawning chunk) instead of a server-thread loop
+     over every region. The level-wide state (`lastSpawnState`, read by Vanilla's statistics dump and mods) stays.
+  2. **Region player ticks, implemented but OFF by default** (`-Dmultiforge.regionPlayerTicks=true`): the region owning
+     a player's chunk runs `ServerGamePacketListenerImpl.tickPlayer` after its entities (`EntityTickRunnerBridge`),
+     `tick()` reuses the result; a player with a container open or in an unowned chunk keeps the server-thread tick.
+     All required GameTests passed with it on, but the ATM11 soak **crashed with it on**: FTB Quests'
+     `ServerQuestFile.withPlayerContext` pushes and pops a shared `ArrayDeque` from its PlayerTickEvent listener,
+     which then ran on several region threads (`NoSuchElementException`, "Ticking player",
+     `crash-2026-12-31_05.05.59`). Turning it on needs PlayerTickEvent listeners audited per mod first.
+  3. **Lootr crash fix:** Lootr's chests read per-player data from an unsynchronised level-wide `HashMap`
+     (`DataStorage.getSectionSavedData` → `computeIfAbsent`) every tick; two regions at once crashed a soak
+     (`ConcurrentModificationException`, "Ticking block entity", `crash-2026-12-31_04.43.09`; this can happen on
+     2.0.1 too). `noobanidus.mods.lootr.` joins `mekanism.` in the default serial block-entity packages.
+  Not done: per-region spawn-candidate collection (`collectSpawningChunks`, ~10%) and a Thaumaturge aura mixin
+  (~7%; the pass balances every chunk with its neighbours, so a per-region version needs border handling).
+- **60-min soak, 10 players, 10 mod bases, v2.0.2 build (`modsoak10d`, 24 GB heap so the live server stayed up):**
+  TPS 13.88, 13.31, 14.04, 13.14, 14.03, 15.18, 19.09, 18.74, 19.91, 20.00, 20.00, 20.00: **average 16.78**, the
+  last 20 minutes 19.98; mean MSPT 50.7 ms, worst p99 117 ms, **worst tick 1,565 ms**; 0 crashes, 0 ownership
+  violations, 0 disconnects; RSS ≤ 18.5 GiB; GC 238 pauses, p99 337 ms, max 535 ms. Server-side movement
+  checks: 0 "moved wrongly", 0 "moved too quickly", 0 floating kicks. **Bar (avg ≥ 19, no tick > ~200 ms):
+  not met** (16.78 average; spikes to 1.5 s). The first 30 minutes run 13-15 TPS while the fresh bases settle
+  (crops, bees, mobs), then 19-20.
+- **Live server on v2.0.2** after the soak (`update-live.sh`), whitelist `nullsect0r` only, view/sim 8.
+
 ### What Ari must do (OWNER-ONLY)
 1. **Real-player playtest**: join `atm11.nullsect0r.dev` with the ATM11 1.0.0 client (CurseForge/Prism,
    same pack version), check: login and spawn, the MOTD and icon in the server list, chunk loading while
@@ -755,7 +783,7 @@ the latest nightly on main and port/26.1.2, and the newest ATM11 file on CurseFo
   `grep multiforge run.sh`, start through the panel (about 85 s to `Done`; a normal boot logs
   about 129 pre-existing ERROR lines from the pack).
 - **ATM11** on the Pelican panel (LXC 60627, panel + wings), server `c6266a6a`, egg
-  "MultiForge Modpack (26.1)", MultiForge 2.0.1 stable (since 2026-12-31), pack ServerFiles-1.0.0 (since 2026-12-28). Players
+  "MultiForge Modpack (26.1)", MultiForge 2.0.2 stable (since 2026-12-31), pack ServerFiles-1.0.0 (since 2026-12-28). Players
   join `atm11.nullsect0r.dev` through mc-router on the Proxy VM 60604
   (`/root/mc-router/routes-config.json`, not hot-reloaded: `docker restart mc-router`). Still open:
   a real-player playtest, MOTD and server icon.
