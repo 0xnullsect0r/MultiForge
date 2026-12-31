@@ -87,8 +87,13 @@ public final class EntityTickRunnerBridge implements EntityTickRunner {
         if (REGION_PLAYER_TICKS) tickPlayersForRegion(level, region.id().value());
     }
 
-    /** {@code -Dmultiforge.regionPlayerTicks=false}: players tick on the server thread, as before. */
-    private static final boolean REGION_PLAYER_TICKS = !"false".equalsIgnoreCase(System.getProperty("multiforge.regionPlayerTicks", "true"));
+    /**
+     * {@code -Dmultiforge.regionPlayerTicks=true}: tick players in their region. Off by default:
+     * PlayerTickEvent listeners then run on several region threads at once, and mods assume
+     * one thread (FTB Quests' ServerQuestFile.withPlayerContext pushes and pops a shared
+     * ArrayDeque and crashed an All the Mods 11 soak with NoSuchElementException).
+     */
+    private static final boolean REGION_PLAYER_TICKS = "true".equalsIgnoreCase(System.getProperty("multiforge.regionPlayerTicks", "false"));
 
     /**
      * The connection's player tick (ServerGamePacketListenerImpl.tickPlayer: doTick and the
