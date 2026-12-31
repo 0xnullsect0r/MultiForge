@@ -555,6 +555,43 @@ The 26.1 line is a separate MC version: **never merge `port/26.1.2` (or branches
 - **Pregeneration to r4000** started on the live server 2026-12-31 02:3x UTC (Chunky, ~2.3 h left at
   22 chunks/s); check with `chunky progress`.
 
+### Mod-content stress test (2026-12-31, `modsoak1`)
+- **Pack reality:** ATM11 1.0.0 ships **no Mekanism, no Create, no Thermal, no Immersive Engineering, no Industrial
+  Foregoing, no Draconic Evolution**. Its tech mods: AE2 (+ExtendedAE), Refined Storage, Integrated Dynamics,
+  EnderIO, Oritech, Powah, RFTools, Pipez, LaserIO, Modern Dynamics, SFM, Functional/Sophisticated Storage,
+  Mystical Agriculture, Productive Bees, spark. The bases use those.
+- **Harness (repeatable):** `/root/mf-scratch/build-bases.sh <console> 10 1200` builds 10 bases on a 1,200-block
+  ring (y=150 platforms, 5×5-chunk forceload each): Powah creative cells + blazing cables, 40 EnderIO machines
+  (SAG mill, alloy smelter, slice & splice, soul binder), 40 Oritech machines (pulverizer, foundry, centrifuge,
+  assembler), an AE2 network (controller, creative cell, 7 drives, 7 molecular assemblers, 7 pattern providers,
+  7 interfaces, a 3×3×3 crafting CPU with 16k storage and accelerators), Refined Storage (creative controller,
+  13 disk drives, 13 autocrafters on cable), a 9×9 Mystical Agriculture inferium farm on supremium growth
+  accelerators, 7 Productive Bees advanced hives + 20 bees, a 25-block Pipez line, Functional Storage
+  controller + drawers. `mod-soak.sh` runs it all with 12 bots (one per base + 2) and `soak-loop-walk.sh`.
+  **Limit:** machines are powered and ticking but have no queued recipes (patterns and inventories need item
+  data not reliably settable by command); farms, bees and mobs are active.
+- **Result, 60 min, 12 players, mc26.1.2-v2.0.1:** TPS per 5-min window 13.43, 9.45, 8.54, 8.61, 7.96, 7.75, 7.73,
+  8.63, 8.28, 8.38, 8.41, 8.33, 9.47 (`/root/mf-scratch/results/modsoak1.txt`): **average 8.84 TPS** (13 windows),
+  mean MSPT 107 ms, p99 max 176 ms, **worst tick 4.2 s**; 12/12 connected, 0 disconnects, 0 ownership violations, 0 crashes; RSS 23-25 GiB; CPU 130-195% of
+  800%; GC p99 313 ms, max 401 ms, no full GC. **Fails the bar** (avg ≥ 19 TPS, no tick > ~200 ms).
+- **Profile** (JFR 120 s + 60 s, aggregated with `/root/mf-scratch/modprofile.py`; spark profile saved locally at
+  `atm11-soak/config/spark/profile-2026-12-31_02.59.36.sparkprofile`, not uploaded): **the server thread is
+  the limit** (parked 1 s of 120; each of the 8 region workers parked ~100 s). The mod machines themselves are
+  cheap (Powah 0.5% of worker time, EnderIO/Oritech/AE2/RS below that); worker time is Ice and Fire mobs 6.6%,
+  Lootr 3.8%, entity AI and item entities. Server thread, inclusive: region dispatch 44%, **chunk ticking 23%**
+  (Vanilla `collectSpawningChunks` 10%, `NaturalSpawner` 8%, MultiForge queueing 6%), **player ticks 18%**
+  (mod player-tick handlers 11%), **movement packets 16%** (tracking 9%), **server-tick handlers 11%**
+  (Thaumaturge `AuraTickHandler`, once a second over every loaded chunk of every level, 7%; Curios 5%).
+- **Cap per base** (`cap-test.sh`, same bases after the soak): 8 players 18.15 TPS (mean 49 ms, p99 86 ms, one
+  2.6 s spike); 0 players (the 4-player step lost its bots) 5.4 ms mean, max 132 ms: the 10 bases themselves are
+  cheap, the cost grows with players (12 players 107 ms). **About 8 players on such bases at ~18 TPS on this
+  8-core node with v2.0.1.** Live server restarted afterwards (04:17 UTC, `Done`, 0 injection failures, public
+  ping OK), Chunky r4000 resumed at 42%.
+- **What would move it (next cycle, needs Ari's OK where it changes the tick model):** tick players in their
+  region instead of on the server thread (Folia-style; ~18%); collect spawn candidates and spawner state per
+  region (~17%); a mixin that runs Thaumaturge's aura balancing per region (~7%). Movement handling (~16%) stays
+  on the server thread with packet processing.
+
 ### What Ari must do (OWNER-ONLY)
 1. **Real-player playtest**: join `atm11.nullsect0r.dev` with the ATM11 1.0.0 client (CurseForge/Prism,
    same pack version), check: login and spawn, the MOTD and icon in the server list, chunk loading while
