@@ -1,0 +1,32 @@
+--- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
++++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
+@@ -293,7 +293,7 @@ public class ServerGamePacketListenerImpl
+             this.ackBlockChangesUpTo = -1;
+         }
+ 
+-        if (this.server.isPaused() || !this.tickPlayer()) {
++        if (this.server.isPaused() || !(this.mfRegionTickedAt == this.server.getTickCount() ? this.mfRegionTickResult : this.tickPlayer())) {
+             this.keepConnectionAlive();
+             this.chatSpamThrottler.tick();
+             this.dropSpamThrottler.tick();
+@@ -306,6 +306,20 @@ public class ServerGamePacketListenerImpl
+         }
+     }
+ 
++    // MultiForge (02-region-tick): the tick this player was ticked in its region, and what tickPlayer returned.
++    private int mfRegionTickedAt = -1;
++    private boolean mfRegionTickResult;
++
++    /**
++     * MultiForge: tickPlayer, run by the region owning the player's chunk during the
++     * level's region phase instead of by tick() on the server thread afterwards. Packets
++     * are handled outside the region phase, so the order stays: packets, then this tick.
++     */
++    public void mfTickPlayerInRegion(int serverTick) {
++        this.mfRegionTickResult = this.tickPlayer();
++        this.mfRegionTickedAt = serverTick;
++    }
++
+     private boolean tickPlayer() {
+         this.resetPosition();
+         this.player.xo = this.player.getX();
