@@ -88,8 +88,7 @@ public final class EntityTickRunnerBridge implements EntityTickRunner {
     }
 
     /** {@code -Dmultiforge.regionPlayerTicks=false}: players tick on the server thread, as before. */
-    private static final boolean REGION_PLAYER_TICKS =
-            !"false".equalsIgnoreCase(System.getProperty("multiforge.regionPlayerTicks", "true"));
+    private static final boolean REGION_PLAYER_TICKS = !"false".equalsIgnoreCase(System.getProperty("multiforge.regionPlayerTicks", "true"));
 
     /**
      * The connection's player tick (ServerGamePacketListenerImpl.tickPlayer: doTick and the
