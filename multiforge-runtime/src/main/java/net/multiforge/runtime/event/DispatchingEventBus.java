@@ -290,6 +290,7 @@ public class DispatchingEventBus implements IEventBus {
         }
         listeners.add(wrapped);
         laneNeeded.clear();
+        listened.clear();
     }
 
     // Every installed wrapper, and per posted event class whether any listener
@@ -301,11 +302,38 @@ public class DispatchingEventBus implements IEventBus {
             new java.util.concurrent.ConcurrentHashMap<>();
     private volatile int laneNeededEpoch = RoutingEpoch.current();
 
+    /** Per posted event class, whether any installed listener receives it; dropped with {@link #laneNeeded}. */
+    private final java.util.concurrent.ConcurrentMap<Class<?>, Boolean> listened =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Whether any listener installed through this bus receives {@code eventClass}. */
+    boolean hasListener(Class<?> eventClass) {
+        int epoch = RoutingEpoch.current();
+        if (epoch != laneNeededEpoch) {
+            laneNeeded.clear();
+            listened.clear();
+            laneNeededEpoch = epoch;
+        }
+        Boolean cached = listened.get(eventClass);
+        if (cached != null) return cached;
+        boolean any = false;
+        for (RoutingListenerWrapper<?> w : listeners) {
+            Class<?> type = w.eventType();
+            if (type == null || type.isAssignableFrom(eventClass)) {
+                any = true;
+                break;
+            }
+        }
+        listened.put(eventClass, any);
+        return any;
+    }
+
     /** Whether posting {@code eventClass} on a region worker reaches a listener that runs on the serial lane. */
     boolean needsSerialLane(Class<?> eventClass) {
         int epoch = RoutingEpoch.current();
         if (epoch != laneNeededEpoch) {
             laneNeeded.clear();
+            listened.clear();
             laneNeededEpoch = epoch;
         }
         Boolean cached = laneNeeded.get(eventClass);
@@ -343,6 +371,7 @@ public class DispatchingEventBus implements IEventBus {
                 listeners.remove(w);
             }
             laneNeeded.clear();
+            listened.clear();
         }
         inner.unregister(target);
     }
@@ -384,10 +413,13 @@ public class DispatchingEventBus implements IEventBus {
      * does not wait (see {@link SerialLane#defer}). A cancellable event is never
      * deferred — its poster reads the result — and is logged once.
      */
-    private static boolean shouldDefer(Event event) {
+    private boolean shouldDefer(Event event) {
         return event != null
                 && OwnerToken.current().domain() == Domain.REGION
-                && EventTypeDomainMap.isDeferred(event.getClass());
+                && EventTypeDomainMap.isDeferred(event.getClass())
+                // With no listener the post does nothing: run it in place instead of
+                // queueing a no-op for the server thread (MFFS posts one per block set).
+                && hasListener(event.getClass());
     }
 
     /** {@link #shouldDefer} holds for {@code event}: defer it unless it is cancellable. */
